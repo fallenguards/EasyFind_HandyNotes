@@ -493,26 +493,34 @@ local function Drop(plugin)
     H.index[plugin], H.lookup[plugin], H.decor[plugin] = nil, nil, nil
 end
 
--- Pins whose name had not arrived: asked again a little later.
+-- Pins whose name had not arrived: asked again a little later, the
+-- frame's share at a time (thousands of unnamed creatures on a French
+-- client ran too long in one frame, a player's report, 2026-11-19).
 local function Resolve(pending, try)
     C_Timer.After(RESOLVE_WAIT, function()
-        local left, added = {}, false
-        for i = 1, #pending do
-            local e = pending[i]
-            if e.gen == H.gens[e.plugin] then
-                local name, unresolved = NameOf(e.node)
-                -- The last try lists a pin under the part of its name known.
-                if name and (not unresolved or try == RESOLVE_TRIES) then
-                    e.name, e.unresolved = name, nil
-                    Add(e)
-                    added = true
-                elseif unresolved and try < RESOLVE_TRIES then
-                    left[#left + 1] = e
+        local left, added, i = {}, false, 1
+        local function Step()
+            local deadline = debugprofilestop() + WALK_MS
+            while i <= #pending do
+                local e = pending[i]
+                i = i + 1
+                if e.gen == H.gens[e.plugin] then
+                    local name, unresolved = NameOf(e.node)
+                    -- The last try lists a pin under the part of its name known.
+                    if name and (not unresolved or try == RESOLVE_TRIES) then
+                        e.name, e.unresolved = name, nil
+                        Add(e)
+                        added = true
+                    elseif unresolved and try < RESOLVE_TRIES then
+                        left[#left + 1] = e
+                    end
                 end
+                if debugprofilestop() >= deadline then return C_Timer.After(0, Step) end
             end
+            if added then Refresh() end
+            if #left > 0 then Resolve(left, try + 1) end
         end
-        if added then Refresh() end
-        if #left > 0 then Resolve(left, try + 1) end
+        Step()
     end)
 end
 

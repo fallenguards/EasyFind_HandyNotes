@@ -547,6 +547,35 @@ function T.a_name_never_sent_lists_the_known_part_on_the_last_try()
     Eq(Names(ctx.provider.rows()), "Loot:", "listed on the third")
 end
 
+-- Names asked again the frame's share at a time: thousands of unnamed
+-- creatures on a French client ran too long at once (a player's report,
+-- 2026-11-19). Each read here costs 1 ms of the frame's 4.
+function T.late_names_are_asked_again_a_frames_share_at_a_time()
+    local pins = {}
+    for i = 1, 60 do pins[Coord(i / 100, 0.5)] = { label = "{npc:" .. (5000 + i) .. "}" } end
+    local ctx = Load({ plugins = { Pin = Harness.Plugin({ [DUROTAR] = pins }) } })
+    Harness.Rows(ctx)
+    Eq(#ctx.provider.rows(), 0, "no names yet")
+    ctx.msPerRead = 1
+    local named = {}
+    setmetatable(ctx.npcs, { __index = function(_, id)
+        named[ctx.ran] = named[ctx.ran] or {}
+        named[ctx.ran][id] = true
+        return "Creature " .. id
+    end })
+    ctx.Advance(2)
+    local most, frames = 0, 0
+    for _, ids in pairs(named) do
+        local n = 0
+        for _ in pairs(ids) do n = n + 1 end
+        most, frames = math.max(most, n), frames + 1
+    end
+    True(most <= 4, "at most 4 pins named a frame, saw " .. most)
+    True(frames > 1, "the names span frames")
+    Eq(#ctx.provider.rows(), 60, "every pin named")
+    Eq(#ctx.errors, 0, "errors")
+end
+
 function T.a_label_of_only_an_unknown_token_is_no_empty_row()
     local ctx = Load({ plugins = OnePin({ label = "{npc:999}" }) })
     Harness.Rows(ctx)
