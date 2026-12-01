@@ -895,7 +895,8 @@ API.RegisterExtension({
         local below = kit.Title(page, L["EXT_NAME"], L["SETTINGS_HINT"])
         for i = 1, #OPTIONS do
             local box = kit.Checkbox(page, OPTIONS[i].label, OPTIONS[i].get, OPTIONS[i].set, OPTIONS[i].tooltip)
-            box:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, i == 1 and -8 or -4)
+            -- The first 8 left of the title: its label under the title's first letter.
+            box:SetPoint("TOPLEFT", below, "BOTTOMLEFT", i == 1 and -8 or 0, i == 1 and -8 or -4)
             below = box
         end
     end,
