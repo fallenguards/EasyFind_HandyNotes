@@ -5,8 +5,8 @@
 ## Version: 1.0.4
 ## X-Curse-Project-ID: 1781530
 ## IconTexture: Interface\AddOns\EasyFind\textures\SpyglassMinimap
-## Group: EasyFind
-## Category: UI
+## Group: EasyFind_HandyNotes
+## Category: EasyFind Extensions
 ## Dependencies: EasyFind
 ## OptionalDeps: HandyNotes
 ## SavedVariables: EasyFindHandyNotesDB
