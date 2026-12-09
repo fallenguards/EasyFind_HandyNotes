@@ -25,7 +25,7 @@ local ICON = "Interface\\AddOns\\EasyFind_HandyNotes\\map"
 local COSMIC, AZEROTH = 946, 947
 local WALK_MS = 4                          -- each frame's share of the pin walk
 local RESOLVE_WAIT, RESOLVE_TRIES = 2, 3   -- names the server has not sent yet
-local REWALK_WAIT = 3                      -- after a plugin says its pins changed
+local REWALK_GAP = 30                      -- seconds at least between two walks after a redraw
 local LOGIN_WALK_WAIT = 3                  -- after login's own loading
 local NAME_FIELDS = { "label", "name", "title", "text", "desc" }
 local NOTE_FIELDS = { "description", "note", "desc" }
@@ -554,7 +554,6 @@ local function Finish(fresh)
         H.walking = false
         if #pending > 0 then Resolve(pending, 1) end
         Refresh()
-        if H.all or next(H.dirty) then StartWalk() end
     end
     Step()
 end
@@ -592,6 +591,7 @@ StartWalk = function()
     H.all = false
     wipe(H.dirty)
     H.walked = true
+    H.lastWalk = GetTime()
     if #plugins == 0 then
         Refresh()
         return
@@ -616,11 +616,22 @@ StartWalk = function()
     C_Timer.After(0, Step)
 end
 
+-- A redraw only marks a plugin's pins stale: walked again on every one,
+-- plugins that redraw often (every expansion's treasures and rares, a
+-- flight over many zones) kept a walk of every map running and the game
+-- slow (a player's report, 2026-12-09).
 local function MarkDirty(plugin)
     if plugin then H.dirty[plugin] = true else H.all = true end
-    if H.rewalk or not H.walked then return end
+end
+
+-- Stale pins walked again when a search asks for them, at most once each
+-- REWALK_GAP seconds; asked sooner, once when the gap is up.
+local function Freshen()
+    if not (H.walked and (H.all or next(H.dirty))) or H.walking or H.rewalk then return end
+    local wait = (H.lastWalk or 0) + REWALK_GAP - GetTime()
+    if wait <= 0 then return StartWalk() end
     H.rewalk = true
-    C_Timer.After(REWALK_WAIT, function()
+    C_Timer.After(wait, function()
         H.rewalk = nil
         StartWalk()
     end)
@@ -682,6 +693,7 @@ local function Rows()
     if not H.ready or not HandyNotesOn() then return {} end
     Resume()
     if not H.walked then StartWalk() end
+    Freshen()
     local db = DB()
     local here = db.nearMe and C_Map.GetBestMapForUnit("player") or nil
     local out, seen = {}, {}
@@ -847,6 +859,7 @@ end
 
 -- With nothing typed, the scope lists the pins on the player's map.
 local function Browse(row)
+    Freshen()
     -- One map lookup per listing: GetTime holds still within a frame.
     local now = GetTime()
     if now ~= H.hereAt then
@@ -927,6 +940,7 @@ API.RegisterSearchProvider({
 -- EasyFind's rows the decorator takes, by the creature's id and by name
 -- on a map (place and service rows carry no id): asked before applies.
 local function Candidates()
+    Freshen()
     local npcs, names = {}, {}
     for _, decor in pairs(H.decor) do
         for id in pairs(decor.byNpc) do npcs[id] = true end

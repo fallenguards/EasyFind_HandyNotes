@@ -498,7 +498,8 @@ function T.a_plugins_update_moves_its_pins_out_of_easyfinds_rows()
     True(Applies(ctx, row), "before")
     ctx.hn.plugins.NPCs.nodes[DUROTAR][Coord(0.6, 0.5)] = nil
     ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "NPCs")
-    ctx.Advance(3)
+    ctx.Advance(30)
+    Harness.Rows(ctx)   -- the next search walks it again
     True(not Applies(ctx, row), "the removed pin marks nothing")
 end
 
@@ -750,25 +751,51 @@ end
 
 -- ==== updates ================================================================
 
-function T.a_plugins_update_walks_it_again()
+function T.a_plugins_update_is_walked_at_the_next_search()
     local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First" } } }
     local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
     Eq(Names(Harness.Rows(ctx)), "First", "rows")
     nodes[DUROTAR][Coord(0.2, 0.2)] = { label = "Second" }
     ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
     ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
-    ctx.Advance(3)
-    Eq(Names(ctx.provider.rows()), "First, Second", "the new pin after the wait")
+    ctx.Advance(30)
+    Eq(Names(Harness.Rows(ctx)), "First, Second", "the new pin at the next search")
 end
 
-function T.handynotes_redrawing_walks_every_plugin_again()
+function T.handynotes_redrawing_walks_every_plugin_at_the_next_search()
     local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First" } } }
     local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
     Harness.Rows(ctx)
     nodes[DUROTAR][Coord(0.1, 0.1)] = nil
     ctx.hn:UpdateWorldMap()
-    ctx.Advance(3)
-    Eq(#ctx.provider.rows(), 0, "the removed pin is gone")
+    ctx.Advance(30)
+    Eq(#Harness.Rows(ctx), 0, "the removed pin is gone")
+end
+
+-- Plugins that redraw often (every expansion's treasures and rares, a
+-- flight over many zones) kept a walk of every map running: a player's
+-- report, 2026-12-09. Redraws alone walk nothing; a search walks once, and
+-- again no sooner than 30 s on.
+function T.redraws_alone_walk_nothing()
+    local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First" } } }
+    local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
+    Harness.Rows(ctx)
+    local walked = ctx.hn.plugins.Pin.calls
+    for _ = 1, 40 do
+        ctx.hn:UpdateWorldMap()
+        ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
+        ctx.Advance(3)
+    end
+    Eq(ctx.hn.plugins.Pin.calls, walked, "two minutes of redraws: no walk")
+    Harness.Rows(ctx)
+    local once = ctx.hn.plugins.Pin.calls
+    True(once > walked, "a search walks")
+    ctx.hn:UpdateWorldMap()
+    Harness.Rows(ctx)
+    ctx.Advance(5)
+    Eq(ctx.hn.plugins.Pin.calls, once, "a search 5 s on waits out the gap")
+    ctx.Advance(30)
+    True(ctx.hn.plugins.Pin.calls > once, "then it walks once")
 end
 
 return T
