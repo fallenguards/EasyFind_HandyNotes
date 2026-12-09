@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.5] - 2026-12-09
+
+- Large HandyNotes plugin sets no longer make the game stutter. The pins are read again only when you search, at most every 30 seconds, instead of on every redraw of the map, and their names are asked for a few at a time.
+- Settings rows line up with the title.
+
 ## [1.0.4] - 2026-11-23
 
 - Marked up to date for WoW 12.1.7, so the game no longer lists it as out of date there.
