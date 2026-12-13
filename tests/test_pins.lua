@@ -818,6 +818,47 @@ function T.handynotes_redrawing_walks_every_plugin_at_the_next_search()
     Eq(#Harness.Rows(ctx), 0, "the removed pin is gone")
 end
 
+-- A walk that finds the same pins leaves EasyFind's rows as they are: each
+-- rebuild cost a retail frame 34 ms and the search index one of 60 ms
+-- (2026-12-13). A changed pin rebuilds them once.
+local function WalkAgain(ctx, plugin)
+    ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", plugin)
+    ctx.Advance(31)
+    ctx.Focus()
+    ctx.Advance(0)
+    ctx.Advance(1)
+end
+
+function T.a_walk_finding_the_same_pins_rebuilds_no_rows()
+    local icon = { icon = "Interface\\Icons\\Chest", tCoordLeft = 0, tCoordRight = 0.5, tCoordTop = 0, tCoordBottom = 0.5 }
+    local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First", icon = icon } } }
+    local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
+    Harness.Rows(ctx)
+    local before, walked = #ctx.api.refreshes, ctx.hn.plugins.Pin.calls
+    WalkAgain(ctx, "Pin")
+    True(ctx.hn.plugins.Pin.calls > walked, "walked again")
+    Eq(#ctx.api.refreshes, before, "the same pins, the same cut of an icon: no rebuild")
+    nodes[DUROTAR][Coord(0.1, 0.1)].label = "Renamed"
+    WalkAgain(ctx, "Pin")
+    Eq(#ctx.api.refreshes, before + 1, "a renamed pin rebuilds once")
+    Eq(Names(ctx.provider.rows()), "Renamed", "rows")
+end
+
+-- Rows made while a loot name was missing: the next walk rebuilds them once
+-- the name is known, then walks with nothing new rebuild nothing.
+function T.loot_named_later_rebuilds_the_rows_at_the_next_walk()
+    local ctx = Load({ plugins = Pexmit() })
+    ctx.items[251468] = "Plans: Bold Dirk"
+    Harness.Rows(ctx)
+    ctx.items[252877] = "Pattern: Tooled Leather Armor"
+    local before = #ctx.api.refreshes
+    WalkAgain(ctx, "Rares")
+    Eq(#ctx.api.refreshes, before + 1, "rebuilt for the name that arrived")
+    Eq(Harness.Find(ctx.provider.rows(), "tooled"), "Pexmit", "found by it")
+    WalkAgain(ctx, "Rares")
+    Eq(#ctx.api.refreshes, before + 1, "then nothing new, no rebuild")
+end
+
 -- Plugins that redraw often (every expansion's treasures and rares, a
 -- flight over many zones) kept a walk of every map running: a player's
 -- report, 2026-12-09. Redraws alone walk nothing; a search walks once, and

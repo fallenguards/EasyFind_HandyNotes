@@ -53,7 +53,7 @@ local RESTRICTION_EVENT = C_EventUtils and C_EventUtils.IsEventValid and C_Event
 -- Module state: HandyNotes once bound, the map list, per plugin its own
 -- rows and the pins EasyFind lists, what to walk again.
 local H = { ready = false, index = {}, lookup = {}, decor = {}, titles = {}, zones = {}, zoneOf = {}, npcs = {},
-            dirty = {}, all = true, gens = {} }
+            dirty = {}, all = true, gens = {}, lootPending = {} }
 local events = CreateFrame("Frame")
 
 local function DB()
@@ -524,18 +524,48 @@ local function Resolve(pending, try)
     end)
 end
 
+-- The plugin's pins as the walk before found them: the same spots, names,
+-- icons and done marks, and no loot name missing when its rows were made.
+local function SameIcon(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" or a.file ~= b.file then return false end
+    local ca, cb = a.coords, b.coords
+    return ca[1] == cb[1] and ca[2] == cb[2] and ca[3] == cb[3] and ca[4] == cb[4]
+end
+
+local function Unchanged(plugin, was)
+    if H.lootPending[plugin] then return false end
+    local now = H.lookup[plugin]
+    if not (was and now) then return was == now end
+    local n = 0
+    for key, e in pairs(now) do
+        local old = was[key]
+        if not (old and old.name == e.name and old.done == e.done and SameIcon(old.icon, e.icon)) then return false end
+        n = n + 1
+    end
+    for _ in pairs(was) do n = n - 1 end
+    return n == 0
+end
+
 -- The walk's pins into the index, the frame's share at a time (1,800 pins
--- at once held a retail frame 145 ms).
+-- at once held a retail frame 145 ms). Pins all as before leave EasyFind's
+-- rows as they are: each rebuild of them cost a retail frame 34 ms and the
+-- search index a 60 ms one (2026-12-13).
 local function Finish(fresh)
     local pending, plugins = {}, {}
     for plugin in pairs(fresh) do plugins[#plugins + 1] = plugin end
     local p, i = 1, 1
+    local was, changed = nil, H.changed
+    H.changed = nil
     local function Step()
         local deadline = debugprofilestop() + WALK_MS
         while p <= #plugins do
             local plugin = plugins[p]
             local entries = fresh[plugin]
-            if i == 1 then Drop(plugin) end
+            if i == 1 then
+                was = H.lookup[plugin]
+                Drop(plugin)
+            end
             while i <= #entries do
                 local e = entries[i]
                 i = i + 1
@@ -549,11 +579,12 @@ local function Finish(fresh)
                 end
                 if debugprofilestop() >= deadline then return C_Timer.After(0, Step) end
             end
+            if not changed and not Unchanged(plugin, was) then changed = true end
             p, i = p + 1, 1
         end
         H.walking = false
         if #pending > 0 then Resolve(pending, 1) end
-        Refresh()
+        if changed then Refresh() end
     end
     Step()
 end
@@ -581,6 +612,7 @@ StartWalk = function()
     local plugins, fresh = {}, {}
     for name, handler in pairs(HN.plugins) do
         if not PluginShown(name) then
+            if H.index[name] then H.changed = true end
             Drop(name)
         elseif (H.all or H.dirty[name]) and type(handler.GetNodes2) == "function" then
             plugins[#plugins + 1] = name
@@ -670,6 +702,8 @@ local function Keywords(e)
     if e.keywords then return e.keywords end
     local words = { PluginTitle(e.plugin):lower() }
     local loot, missing = LootNames(e.node)
+    -- A walk after its names arrive rebuilds the rows (Unchanged).
+    if missing then H.lootPending[e.plugin] = true end
     for i = 1, loot and #loot or 0 do words[#words + 1] = loot[i]:lower() end
     for i = 1, #KIND_FIELDS do
         local value = Field(e.node, KIND_FIELDS[i])
@@ -698,6 +732,7 @@ local function Rows()
     local db = DB()
     local here = db.nearMe and C_Map.GetBestMapForUnit("player") or nil
     local out, seen = {}, {}
+    wipe(H.lootPending)
     for plugin, entries in pairs(H.index) do
         for i = 1, #entries do
             if i % 64 == 0 then Checkpoint() end
