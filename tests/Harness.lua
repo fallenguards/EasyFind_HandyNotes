@@ -264,8 +264,23 @@ local function FakeAPI(ctx, opts)
     function API.RegisterExtension(def) rec.extension = def return true end
     function API.RegisterSearchProvider(def) rec.provider = def return true end
     function API.RegisterRowDecorator(def) rec.decorator = def return true end
-    function API.RefreshSearchProvider(key) rec.refreshes[#rec.refreshes + 1] = key end
-    function API.RefreshRowDecorations() rec.repaints = rec.repaints + 1 end
+    -- As EasyFind does: the rows built again at once, and the shown rows'
+    -- decorations asked again (the echo 1.0.5 took for a search).
+    function API.RefreshSearchProvider(key)
+        rec.refreshes[#rec.refreshes + 1] = key
+        if rec.provider and rec.provider.rows then rec.provider.rows() end
+    end
+    function API.RefreshRowDecorations()
+        rec.repaints = rec.repaints + 1
+        if rec.decorator and rec.decorator.candidates then rec.decorator.candidates() end
+    end
+    -- Extension events; EasyFind's searchFocused through ctx.Focus().
+    rec.listeners = {}
+    function API.On(id, event, fn)
+        local key = id .. ":" .. event
+        rec.listeners[key] = rec.listeners[key] or {}
+        table.insert(rec.listeners[key], fn)
+    end
     function API.HasRow(name, mapID)
         rec.asked = rec.asked + 1
         return ctx.listed[name:lower() .. "@" .. mapID] or false
@@ -367,6 +382,10 @@ function Harness.Load(opts)
     }
     ctx.Fire = function(event, ...) Harness.Fire(ctx, event, ...) end
     ctx.Advance = function(seconds) Harness.Advance(ctx, seconds) end
+    -- The player puts the cursor in the search bar (EasyFind MINOR 19).
+    ctx.Focus = function()
+        for _, fn in ipairs(ctx.api.listeners and ctx.api.listeners["easyfind:searchFocused"] or {}) do fn() end
+    end
     local env = setmetatable({}, { __index = _G })
     env._G = env
     ctx.env = env

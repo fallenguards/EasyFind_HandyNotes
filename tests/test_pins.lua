@@ -26,6 +26,8 @@ end
 
 local function Load(opts)
     opts = opts or {}
+    -- EasyFind as it is now: it tells of the search bar's focus (MINOR 19).
+    opts.apiMinor = opts.apiMinor or 19
     opts.plugins = opts.plugins or { Treasures = Treasures() }
     opts.addons = opts.addons or { HandyNotes_Treasures = { Title = "HandyNotes: |cffffd200Treasures|r" } }
     local ctx = Harness.Load(opts)
@@ -499,7 +501,8 @@ function T.a_plugins_update_moves_its_pins_out_of_easyfinds_rows()
     ctx.hn.plugins.NPCs.nodes[DUROTAR][Coord(0.6, 0.5)] = nil
     ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "NPCs")
     ctx.Advance(30)
-    Harness.Rows(ctx)   -- the next search walks it again
+    ctx.Focus()   -- the next search walks it again
+    ctx.Advance(0)
     True(not Applies(ctx, row), "the removed pin marks nothing")
 end
 
@@ -751,6 +754,47 @@ end
 
 -- ==== updates ================================================================
 
+-- 1.0.5 walked every map each 30 s with no search: its own Refresh has
+-- EasyFind build the rows again and ask the decorations again, and it took
+-- that for a search (2026-12-12). Only the bar's focus walks again.
+function T.its_own_refresh_never_walks_again()
+    local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First" } } }
+    local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
+    Harness.Rows(ctx)
+    local walked = ctx.hn.plugins.Pin.calls
+    for _ = 1, 10 do
+        ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
+        ctx.api.provider.rows()
+        ctx.api.decorator.candidates()
+        ctx.Advance(31)
+    end
+    Eq(ctx.hn.plugins.Pin.calls, walked, "five minutes of redraws and rebuilt rows: no walk")
+    ctx.Focus()
+    ctx.Advance(0)
+    True(ctx.hn.plugins.Pin.calls > walked, "the bar's focus walks")
+    local once = ctx.hn.plugins.Pin.calls
+    ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
+    ctx.Advance(120)
+    Eq(ctx.hn.plugins.Pin.calls, once, "the walk's own Refresh starts none")
+end
+
+-- An EasyFind that never tells of the focus: @hn's list asks instead.
+function T.an_older_easyfind_walks_again_from_the_hn_list()
+    local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First" } } }
+    local ctx = Load({ apiMinor = 18, plugins = { Pin = Harness.Plugin(nodes) } })
+    local rows = Harness.Rows(ctx)
+    local walked = ctx.hn.plugins.Pin.calls
+    ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
+    ctx.Advance(31)
+    Eq(ctx.hn.plugins.Pin.calls, walked, "no walk on its own")
+    ctx.Focus()
+    ctx.Advance(0)
+    Eq(ctx.hn.plugins.Pin.calls, walked, "no focus event to hear")
+    ctx.api.provider.browse(rows[1])
+    ctx.Advance(0)
+    True(ctx.hn.plugins.Pin.calls > walked, "@hn's list walks")
+end
+
 function T.a_plugins_update_is_walked_at_the_next_search()
     local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "First" } } }
     local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
@@ -759,6 +803,7 @@ function T.a_plugins_update_is_walked_at_the_next_search()
     ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
     ctx.hn:UpdatePluginMap("HandyNotes_NotifyUpdate", "Pin")
     ctx.Advance(30)
+    ctx.Focus()
     Eq(Names(Harness.Rows(ctx)), "First, Second", "the new pin at the next search")
 end
 
@@ -769,6 +814,7 @@ function T.handynotes_redrawing_walks_every_plugin_at_the_next_search()
     nodes[DUROTAR][Coord(0.1, 0.1)] = nil
     ctx.hn:UpdateWorldMap()
     ctx.Advance(30)
+    ctx.Focus()
     Eq(#Harness.Rows(ctx), 0, "the removed pin is gone")
 end
 
@@ -787,11 +833,12 @@ function T.redraws_alone_walk_nothing()
         ctx.Advance(3)
     end
     Eq(ctx.hn.plugins.Pin.calls, walked, "two minutes of redraws: no walk")
-    Harness.Rows(ctx)
+    ctx.Focus()
+    ctx.Advance(0)
     local once = ctx.hn.plugins.Pin.calls
     True(once > walked, "a search walks")
     ctx.hn:UpdateWorldMap()
-    Harness.Rows(ctx)
+    ctx.Focus()
     ctx.Advance(5)
     Eq(ctx.hn.plugins.Pin.calls, once, "a search 5 s on waits out the gap")
     ctx.Advance(30)

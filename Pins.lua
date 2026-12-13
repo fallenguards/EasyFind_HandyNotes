@@ -624,8 +624,10 @@ local function MarkDirty(plugin)
     if plugin then H.dirty[plugin] = true else H.all = true end
 end
 
--- Stale pins walked again when a search asks for them, at most once each
--- REWALK_GAP seconds; asked sooner, once when the gap is up.
+-- Stale pins walked again when the player puts the cursor in EasyFind's
+-- search bar, at most once each REWALK_GAP seconds; asked sooner, once when
+-- the gap is up. Never from the rows EasyFind rebuilds at our own Refresh:
+-- 1.0.5 took that for a search and walked every map each 30 s (2026-12-12).
 local function Freshen()
     if not (H.walked and (H.all or next(H.dirty))) or H.walking or H.rewalk then return end
     local wait = (H.lastWalk or 0) + REWALK_GAP - GetTime()
@@ -693,7 +695,6 @@ local function Rows()
     if not H.ready or not HandyNotesOn() then return {} end
     Resume()
     if not H.walked then StartWalk() end
-    Freshen()
     local db = DB()
     local here = db.nearMe and C_Map.GetBestMapForUnit("player") or nil
     local out, seen = {}, {}
@@ -858,8 +859,11 @@ local function DecorTooltip(row, _, tt)
 end
 
 -- With nothing typed, the scope lists the pins on the player's map.
+-- EasyFind before MINOR 19 says nothing of the bar's focus: @hn's list asks.
+local FOCUS_EVENT = (API.MINOR or 0) >= 19 and API.On ~= nil
+
 local function Browse(row)
-    Freshen()
+    if not FOCUS_EVENT then Freshen() end
     -- One map lookup per listing: GetTime holds still within a frame.
     local now = GetTime()
     if now ~= H.hereAt then
@@ -940,7 +944,6 @@ API.RegisterSearchProvider({
 -- EasyFind's rows the decorator takes, by the creature's id and by name
 -- on a map (place and service rows carry no id): asked before applies.
 local function Candidates()
-    Freshen()
     local npcs, names = {}, {}
     for _, decor in pairs(H.decor) do
         for id in pairs(decor.byNpc) do npcs[id] = true end
@@ -1008,6 +1011,7 @@ events:SetScript("OnEvent", function(_, event)
         -- A plugin's pins changed, or HandyNotes redrew everything.
         hooksecurefunc(H.hn, "UpdatePluginMap", function(_, _, plugin) MarkDirty(plugin) end)
         hooksecurefunc(H.hn, "UpdateWorldMap", function() MarkDirty() end)
+        if FOCUS_EVENT then API.On("easyfind", "searchFocused", Freshen) end
         WatchZone()
         -- Pins known before the first search, and EasyFind's rows marked.
         C_Timer.After(LOGIN_WALK_WAIT, function()
