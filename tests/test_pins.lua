@@ -859,6 +859,27 @@ function T.loot_named_later_rebuilds_the_rows_at_the_next_walk()
     Eq(#ctx.api.refreshes, before + 1, "then nothing new, no rebuild")
 end
 
+-- A name the server holds back again on a later walk: the pin stays listed
+-- under the name it had, and only a new name rebuilds the rows (a walk
+-- after a flight rebuilt them four times, 2026-12-14).
+function T.a_name_held_back_again_keeps_its_row_and_rebuilds_nothing()
+    local nodes = { [DUROTAR] = { [Coord(0.1, 0.1)] = { label = "Loot: {item:2589}" } } }
+    local ctx = Load({ plugins = { Pin = Harness.Plugin(nodes) } })
+    Harness.Rows(ctx)
+    for _ = 1, 3 do ctx.Advance(2) end
+    Eq(Names(ctx.provider.rows()), "Loot:", "listed on the last try")
+    local before = #ctx.api.refreshes
+    WalkAgain(ctx, "Pin")
+    Eq(Names(ctx.provider.rows()), "Loot:", "still listed while its name is asked again")
+    for _ = 1, 3 do ctx.Advance(2) end
+    Eq(#ctx.api.refreshes, before, "the same name: no rebuild")
+    WalkAgain(ctx, "Pin")
+    ctx.items[2589] = "Linen Cloth"
+    ctx.Advance(2)
+    Eq(#ctx.api.refreshes, before + 1, "the name that came rebuilds once")
+    Eq(Names(ctx.provider.rows()), "Loot: Linen Cloth", "rows")
+end
+
 -- Plugins that redraw often (every expansion's treasures and rares, a
 -- flight over many zones) kept a walk of every map running: a player's
 -- report, 2026-12-09. Redraws alone walk nothing; a search walks once, and

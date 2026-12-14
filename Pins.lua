@@ -522,8 +522,16 @@ local function Resolve(pending, try)
                 i = i + 1
                 if e.gen == H.gens[e.plugin] then
                     local name, unresolved = NameOf(e.node)
+                    if e.carried then
+                        -- Listed under the walk before's name: rebuilt only for a new one.
+                        if name and not unresolved then
+                            if name ~= e.name then added = true end
+                            e.name, e.unresolved = name, nil
+                        elseif try < RESOLVE_TRIES then
+                            left[#left + 1] = e
+                        end
                     -- The last try lists a pin under the part of its name known.
-                    if name and (not unresolved or try == RESOLVE_TRIES) then
+                    elseif name and (not unresolved or try == RESOLVE_TRIES) then
                         e.name, e.unresolved = name, nil
                         Add(e)
                         added = true
@@ -589,6 +597,13 @@ local function Finish(fresh)
                 if e.npcID and API.HasCreature(e.npcID) then
                     Add(e)
                 elseif e.unresolved then
+                    -- Its name from the walk before meanwhile: no row gone, no rebuild
+                    -- for a name the server sends again (four a walk, 2026-12-14).
+                    local old = was and was[EntryKey(e.mapID, e.coord)]
+                    if old and old.name then
+                        e.name, e.carried = old.name, true
+                        Add(e)
+                    end
                     pending[#pending + 1] = e
                 elseif e.name then
                     Add(e)
