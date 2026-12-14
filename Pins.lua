@@ -36,7 +36,7 @@ local KIND_MAX = 40   -- longer text is a note, not a kind
 local C_Map, C_Item, C_QuestLog, C_Spell, C_CurrencyInfo, C_Timer, C_AddOns =
       C_Map, C_Item, C_QuestLog, C_Spell, C_CurrencyInfo, C_Timer, C_AddOns
 local IsShiftKeyDown, CreateVector2D, GetTime, debugprofilestop = IsShiftKeyDown, CreateVector2D, GetTime, debugprofilestop
-local sformat, tsort, floor, wipe = string.format, table.sort, math.floor, wipe
+local sformat, floor, mmin, wipe = string.format, math.floor, math.min, wipe
 local issecretvalue = issecretvalue or function(_) return false end
 -- Era, TBC and Mists: the classic quest title and faction calls, an NPC's
 -- name from a hidden tooltip, no user waypoints or map pin links.
@@ -420,15 +420,26 @@ end
 -- One plugin's pins on one map through HandyNotes' own iterator, so its
 -- settings apply; the iterator's state holds the node behind each coord.
 -- A plugin's own error ends its map, never reported in our name; one gone
--- from HandyNotes since the walk began has no map left.
-local function WalkMap(plugin, handler, mapID, out)
-    if type(handler) ~= "table" or type(handler.GetNodes2) ~= "function" then return end
-    local ok, iter, state, init = pcall(handler.GetNodes2, handler, mapID, false)
-    if not ok or type(iter) ~= "function" then return end
-    local prev = init
+-- from HandyNotes since the walk began has no map left. True once the map
+-- is done; at the deadline the cursor keeps the iterator for the next frame
+-- (one plugin's big map ran a frame to 19 ms past its share).
+local function WalkMap(cur, deadline)
+    if not cur.iter then
+        local handler = cur.handler
+        if type(handler) ~= "table" or type(handler.GetNodes2) ~= "function" then return true end
+        local ok, iter, state, init = pcall(handler.GetNodes2, handler, cur.mapID, false)
+        if not ok or type(iter) ~= "function" then return true end
+        cur.iter, cur.state, cur.prev = iter, state, init
+    end
+    local iter, state, prev = cur.iter, cur.state, cur.prev
+    local plugin, mapID, out = cur.plugin, cur.mapID, cur.out
+    local n = 0
     while true do
         local fine, coord, mapID2, iconpath = pcall(iter, state, prev)
-        if not fine or coord == nil then break end
+        if not fine or coord == nil then
+            cur.iter = nil
+            return true
+        end
         prev = coord
         -- A zone's pin shown on its continent is indexed from the zone.
         if not (mapID2 and mapID2 ~= mapID) and type(state) == "table" then
@@ -438,6 +449,11 @@ local function WalkMap(plugin, handler, mapID, out)
                 node = type(data) == "table" and rawget(data, coord) or nil
             end
             if type(node) == "table" then out[#out + 1] = Entry(plugin, mapID, coord, node, iconpath) end
+        end
+        n = n + 1
+        if n % 8 == 0 and debugprofilestop() >= deadline then
+            cur.prev = prev
+            return false
         end
     end
 end
@@ -630,14 +646,21 @@ StartWalk = function()
     end
     H.walking = true
     local maps, m, p = MapList(), 1, 1
+    local cur = {}
     local function Step()
         if InLockdown() then return Hold(Step) end
         local deadline = debugprofilestop() + WALK_MS
         repeat
-            local name = plugins[p]
-            xpcall(WalkMap, ErrorHandler, name, HN.plugins[name], maps[m], fresh[name])
-            p = p + 1
-            if p > #plugins then p, m = 1, m + 1 end
+            if not cur.iter then
+                local name = plugins[p]
+                cur.plugin, cur.handler, cur.mapID, cur.out = name, HN.plugins[name], maps[m], fresh[name]
+            end
+            local ok, done = xpcall(WalkMap, ErrorHandler, cur, deadline)
+            if not ok or done then
+                cur.iter = nil
+                p = p + 1
+                if p > #plugins then p, m = 1, m + 1 end
+            end
         until m > #maps or debugprofilestop() >= deadline
         if m <= #maps then
             C_Timer.After(0, Step)
@@ -695,6 +718,35 @@ end
 -- EasyFind 5.4.0 on: the frame goes while the rows are built.
 local Checkpoint = API and API.SliceCheckpoint or function() end
 
+-- table.sort with the frame let go: a merge sort, runs of one width at a
+-- time. One table.sort of thousands of pins was a 24-28 ms frame.
+local function SortSliced(list, less)
+    local n = #list
+    local src, dst, width, moved = list, {}, 1, 0
+    while width < n do
+        for lo = 1, n, 2 * width do
+            local mid, hi = mmin(lo + width, n + 1), mmin(lo + 2 * width, n + 1)
+            local a, b = lo, mid
+            for k = lo, hi - 1 do
+                if b >= hi or (a < mid and not less(src[b], src[a])) then
+                    dst[k], a = src[a], a + 1
+                else
+                    dst[k], b = src[b], b + 1
+                end
+            end
+            moved = moved + hi - lo
+            if moved >= 256 then
+                moved = 0
+                Checkpoint()
+            end
+        end
+        src, dst, width = dst, src, width * 2
+    end
+    if src ~= list then
+        for i = 1, n do list[i] = src[i] end
+    end
+end
+
 -- What a pin is and drops, as words the search matches with its name:
 -- its plugin ("decor vendors"), its own kind, its loot. EasyFind adds its
 -- place's words (MINOR 7). Built again while a loot name is on its way.
@@ -749,7 +801,7 @@ local function Rows()
             end
         end
     end
-    tsort(out, ByName)
+    SortSliced(out, ByName)
     return out
 end
 

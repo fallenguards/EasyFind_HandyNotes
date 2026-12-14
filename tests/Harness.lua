@@ -286,6 +286,8 @@ local function FakeAPI(ctx, opts)
         return ctx.listed[name:lower() .. "@" .. mapID] or false
     end
     function API.HasCreature(npcID) return ctx.creatures[npcID] == true end
+    -- Where the rows let the frame go (EasyFind 5.4.0 on).
+    function API.SliceCheckpoint() rec.checkpoints = (rec.checkpoints or 0) + 1 end
     function API.HasAction(id, name) return id == "gps" and name == "navigate" and ctx.world.gps end
     function API.CallAction(id, name, dest, o)
         rec.actions[#rec.actions + 1] = { id = id, name = name, dest = dest, opts = o }

@@ -886,4 +886,54 @@ function T.redraws_alone_walk_nothing()
     True(ctx.hn.plugins.Pin.calls > once, "then it walks once")
 end
 
+-- One plugin's map of 400 pins at 0.05 ms each: the walk stops inside it
+-- when the frame's 4 ms are spent and goes on there next frame.
+function T.a_big_map_is_walked_over_several_frames()
+    local nodes = {}
+    for i = 1, 400 do nodes[Coord(i / 1000, 0.5)] = { label = "Pin " .. i } end
+    local handler = Harness.Plugin({ [DUROTAR] = nodes })
+    local ctx
+    local perFrame = {}
+    local read = handler.GetNodes2
+    function handler:GetNodes2(...)
+        local iter, state, init = read(self, ...)
+        return function(...)
+            ctx.ms = ctx.ms + 0.05
+            perFrame[ctx.ran] = (perFrame[ctx.ran] or 0) + 1
+            return iter(...)
+        end, state, init
+    end
+    ctx = Load({ plugins = { Big = handler }, addons = { HandyNotes_Big = { Title = "HandyNotes: Big" } } })
+    local rows = Harness.Rows(ctx)
+    local most, frames = 0, 0
+    for _, n in pairs(perFrame) do most, frames = math.max(most, n), frames + 1 end
+    True(most <= 90, "a frame reads about its 4 ms of pins, saw " .. most)
+    True(frames >= 5, "the map spans frames, saw " .. frames)
+    Eq(#rows, 400, "every pin found once")
+    Eq(#ctx.errors, 0, "errors")
+end
+
+-- 2,000 pins sorted by name, the frame let go between runs: one sort of
+-- them was a 24-28 ms frame. The rows loop alone checks in 31 times.
+function T.the_rows_sort_lets_the_frame_go()
+    local nodes = {}
+    for i = 1, 2000 do
+        nodes[Coord((i % 997) / 1000, i / 4000)] = { label = string.format("Pin %04d", (i * 7919) % 2000) }
+    end
+    local ctx = Load({ plugins = { Many = Harness.Plugin({ [DUROTAR] = nodes }) },
+                       addons = { HandyNotes_Many = { Title = "HandyNotes: Many" } } })
+    ctx.provider.rows()
+    ctx.Advance(0)
+    ctx.api.checkpoints = 0
+    local rows = ctx.provider.rows()
+    Eq(#rows, 2000, "every pin")
+    for i = 2, #rows do
+        if rows[i - 1].name >= rows[i].name then
+            Eq(rows[i].name, "after " .. rows[i - 1].name, "by name at " .. i)
+        end
+    end
+    True(ctx.api.checkpoints > 60, "the sort checks in too, saw " .. ctx.api.checkpoints)
+    Eq(#ctx.errors, 0, "errors")
+end
+
 return T
