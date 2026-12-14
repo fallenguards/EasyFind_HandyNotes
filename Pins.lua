@@ -770,10 +770,13 @@ local function GroupLabel(group)
     return type(name) == "string" and (name:gsub("_", " ")) or nil
 end
 
+-- The word added, if the value is a kind.
 local function AddKind(words, value)
     if type(value) == "string" and value ~= "" and #value <= KIND_MAX and not value:find("{", 1, true) then
         -- "primaryProfession" -> "primary profession"
-        words[#words + 1] = Strip(value:gsub("(%l)(%u)", "%1 %2")):lower()
+        local word = Strip(value:gsub("(%l)(%u)", "%1 %2")):lower()
+        words[#words + 1] = word
+        return word
     end
 end
 
@@ -790,11 +793,16 @@ local function Keywords(e)
     if missing then H.lootPending[e.plugin] = true end
     for i = 1, loot and #loot or 0 do words[#words + 1] = loot[i]:lower() end
     for i = 1, #KIND_FIELDS do
-        local value = Field(e.node, KIND_FIELDS[i])
-        if type(value) == "table" and KIND_FIELDS[i] == "group" then value = GroupLabel(value) end
-        AddKind(words, value)
+        local field = KIND_FIELDS[i]
+        local value = Field(e.node, field)
+        if type(value) == "table" and field == "group" then value = GroupLabel(value) end
+        local word = AddKind(words, value)
+        -- Its group is what it is, for EasyFind's rows (API kind, MINOR 20).
+        if field == "group" and word then e.kind = word end
     end
-    if Field(e.node, "group") == nil and type(Field(e.node, "npc")) == "number" then AddKind(words, "rare") end
+    if Field(e.node, "group") == nil and type(Field(e.node, "npc")) == "number" then
+        e.kind = AddKind(words, "rare")
+    end
     if not missing then e.keywords = words end
     return words
 end
@@ -827,7 +835,8 @@ local function Rows()
                 if not seen[key] then
                     seen[key] = true
                     out[#out + 1] = { name = e.name, icon = e.icon, mapID = e.mapID, coord = e.coord, plugin = plugin,
-                                      keywords = Keywords(e), searchCommandDesc = sformat(L["PIN_FMT"], ZoneName(e.mapID)) }
+                                      keywords = Keywords(e), kind = e.kind,
+                                      searchCommandDesc = sformat(L["PIN_FMT"], ZoneName(e.mapID)) }
                 end
             end
         end

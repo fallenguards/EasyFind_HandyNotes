@@ -493,6 +493,8 @@ function T.a_creature_pin_answers_to_rare_on_easyfinds_row_and_ours()
     True(Harness.Matches(Row(rows, "Grimungous"), "durotar rare"), "a row of ours")
     Eq(Harness.Find(rows, "rare"), "Grimungous", "a creature in a group of its own is that group's")
     True(Harness.Matches(Row(rows, "Azuregos"), "worldboss"))
+    Eq(Row(rows, "Grimungous").kind, "rare", "what it is, for EasyFind's rows (API kind)")
+    Eq(Row(rows, "Azuregos").kind, "worldboss")
 end
 
 function T.a_group_objects_label_is_a_word()
@@ -504,6 +506,8 @@ function T.a_group_objects_label_is_a_word()
     Eq(Harness.Find(rows, "skyriding glyph"), "The Molt", "its label")
     Eq(Harness.Find(rows, "pet battle"), "Snapper", "its name, spaced")
     Eq(Harness.Find(rows, "rare"), "", "no creature, no rare")
+    Eq(Row(rows, "The Molt").kind, "skyriding glyphs")
+    Eq(Row(rows, "Snapper").kind, "pet battles")
 end
 
 function T.the_empty_scope_lists_easyfinds_rows_on_the_players_map()
