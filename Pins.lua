@@ -762,9 +762,26 @@ local function SortSliced(list, less)
     end
 end
 
+-- A group object's own name for its pins ("Rares", "Skyriding Glyphs").
+local function GroupLabel(group)
+    local label = Field(group, "label")
+    if type(label) == "string" then return label end
+    local name = Field(group, "name")
+    return type(name) == "string" and (name:gsub("_", " ")) or nil
+end
+
+local function AddKind(words, value)
+    if type(value) == "string" and value ~= "" and #value <= KIND_MAX and not value:find("{", 1, true) then
+        -- "primaryProfession" -> "primary profession"
+        words[#words + 1] = Strip(value:gsub("(%l)(%u)", "%1 %2")):lower()
+    end
+end
+
 -- What a pin is and drops, as words the search matches with its name:
 -- its plugin ("decor vendors"), its own kind, its loot. EasyFind adds its
 -- place's words (MINOR 7). Built again while a loot name is on its way.
+-- A creature pin with an `npc` and no group is what its plugin's options
+-- call a rare.
 local function Keywords(e)
     if e.keywords then return e.keywords end
     local words = { PluginTitle(e.plugin):lower() }
@@ -774,11 +791,10 @@ local function Keywords(e)
     for i = 1, loot and #loot or 0 do words[#words + 1] = loot[i]:lower() end
     for i = 1, #KIND_FIELDS do
         local value = Field(e.node, KIND_FIELDS[i])
-        if type(value) == "string" and value ~= "" and #value <= KIND_MAX and not value:find("{", 1, true) then
-            -- "primaryProfession" -> "primary profession"
-            words[#words + 1] = Strip(value:gsub("(%l)(%u)", "%1 %2")):lower()
-        end
+        if type(value) == "table" and KIND_FIELDS[i] == "group" then value = GroupLabel(value) end
+        AddKind(words, value)
     end
+    if Field(e.node, "group") == nil and type(Field(e.node, "npc")) == "number" then AddKind(words, "rare") end
     if not missing then e.keywords = words end
     return words
 end

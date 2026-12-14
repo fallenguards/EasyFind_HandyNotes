@@ -470,8 +470,40 @@ function T.a_pin_of_only_a_creature_id_marks_easyfinds_row_without_a_name()
     ctx.Advance(10)
     True(Applies(ctx, { name = "Grizzleback", npcID = 9999, mapID = DUROTAR }), "EasyFind's row marked")
     True(ctx.decorator.candidates().npcID[9999], "named for @hn")
-    Eq(table.concat(ctx.decorator.words().npc[9999], ", "), "rares", "its words")
+    Eq(table.concat(ctx.decorator.words().npc[9999], ", "), "rares, rare", "its words: a creature pin is a rare")
     Eq(#ctx.provider.rows(), 0, "still no row of ours once the tries are done")
+end
+
+-- What a HandyNotes player types for a pin's kind finds it: some plugins
+-- mark a rare only by its creature (`npc`, no group), others give a group
+-- object with a label.
+function T.a_creature_pin_answers_to_rare_on_easyfinds_row_and_ours()
+    local nodes = { [DUROTAR] = { [Coord(0.4, 0.4)] = { npc = 8210 }, [Coord(0.6, 0.6)] = { npc = 8215, loot = { 251468 } },
+                                  [Coord(0.7, 0.7)] = { npc = 8300, group = "worldboss" } } }
+    local ctx = Load({ plugins = { ClassicCataclysm = Harness.Plugin(nodes) },
+                       optionNames = { ClassicCataclysm = "Classic and Cataclysm" } })
+    ctx.creatures[8210] = true
+    ctx.npcs[8215], ctx.npcs[8300] = "Grimungous", "Azuregos"
+    ctx.items[251468] = "Plans: Bold Dirk"
+    local rows = Harness.Rows(ctx)
+    ctx.Advance(1)
+    local razortalon = { name = "Razortalon", npcID = 8210, mapID = DUROTAR,
+                         keywords = ctx.decorator.words().npc[8210] }
+    True(Harness.Matches(razortalon, "durotar rare"), "EasyFind's row for a creature it lists")
+    True(Harness.Matches(Row(rows, "Grimungous"), "durotar rare"), "a row of ours")
+    Eq(Harness.Find(rows, "rare"), "Grimungous", "a creature in a group of its own is that group's")
+    True(Harness.Matches(Row(rows, "Azuregos"), "worldboss"))
+end
+
+function T.a_group_objects_label_is_a_word()
+    local glyphs = { name = "skyriding_glyph", label = "Skyriding Glyphs" }
+    local nodes = { [DUROTAR] = { [Coord(0.4, 0.4)] = { label = "The Molt", group = glyphs },
+                                  [Coord(0.6, 0.6)] = { label = "Snapper", group = { name = "pet_battles" } } } }
+    local ctx = Load({ plugins = { TheWarWithin = Harness.Plugin(nodes) } })
+    local rows = Harness.Rows(ctx)
+    Eq(Harness.Find(rows, "skyriding glyph"), "The Molt", "its label")
+    Eq(Harness.Find(rows, "pet battle"), "Snapper", "its name, spaced")
+    Eq(Harness.Find(rows, "rare"), "", "no creature, no rare")
 end
 
 function T.the_empty_scope_lists_easyfinds_rows_on_the_players_map()
