@@ -561,6 +561,18 @@ function T.label_tokens_become_names_on_classic()
     True((ctx.scans or 0) > 0, "the NPC's name came from the hidden tooltip")
 end
 
+-- MapNotes keeps a portal room's text as a title line and one "==> place"
+-- line per portal: the row read "Boralus , , Portalroom, ==> Stormwind..."
+-- (retail, a search for silithus, 2026-12-15).
+function T.a_titles_first_line_names_it_its_other_lines_are_words()
+    local node = { name = "Boralus , , Portalroom,\n==> Stormwind\n==> Silithus" }
+    local ctx = Load({ plugins = OnePin(node) })
+    local rows = Harness.Rows(ctx)
+    Eq(Names(rows), "Boralus, Portalroom", "the first line, its empty fields gone")
+    local row = Row(rows, "Boralus, Portalroom")
+    True(Harness.Matches(row, "silithus") and Harness.Matches(row, "stormwind"), "found by where its portals go")
+end
+
 function T.an_npc_pin_without_text_is_named_on_classic()
     local ctx = Load({ client = "classic", plugins = OnePin({ npc = 3100 }) })
     Eq(Names(Harness.Rows(ctx)), "Gruk the Hoarder", "rows")

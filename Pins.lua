@@ -239,16 +239,33 @@ local function IdName(node)
     return nil, false
 end
 
--- The pin's name from the node its plugin keeps behind the coord: its
--- first text field with the tokens rendered, else its ids.
-local function NameOf(node)
+-- A title's first line with its empty comma fields gone: MapNotes keeps a
+-- portal room as "Boralus , , Portalroom," and a "==> place" line per portal.
+local function FirstLine(value)
+    local parts = {}
+    for part in (Strip(value:match("^%s*([^\r\n]*)") or "") .. ","):gmatch("([^,]*),") do
+        part = part:gsub("^%s+", ""):gsub("%s+$", "")
+        if part ~= "" then parts[#parts + 1] = part end
+    end
+    return table.concat(parts, ", ")
+end
+
+-- The node's first text field.
+local function NameText(node)
     for i = 1, #NAME_FIELDS do
         local value = Field(node, NAME_FIELDS[i])
-        if type(value) == "string" and value ~= "" then
-            if value:find("{", 1, true) then return Render(value) end
-            local name = Strip(value)
-            if name ~= "" then return name, false end
-        end
+        if type(value) == "string" and value ~= "" then return value end
+    end
+end
+
+-- The pin's name from the node its plugin keeps behind the coord: its
+-- first text field's first line with the tokens rendered, else its ids.
+local function NameOf(node)
+    local value = NameText(node)
+    if value then
+        if value:find("{", 1, true) then return Render(value) end
+        local name = FirstLine(value)
+        if name ~= "" then return name, false end
     end
     return IdName(node)
 end
@@ -788,6 +805,14 @@ end
 local function Keywords(e)
     if e.keywords then return e.keywords end
     local words = { PluginTitle(e.plugin):lower() }
+    -- The name text's other lines ("==> Silithus" under a portal room).
+    local text = NameText(e.node)
+    if text and not text:find("{", 1, true) then
+        for line in text:gmatch("\n([^\n]+)") do
+            local word = FirstLine((line:gsub("^%s*==>%s*", ""))):lower()
+            if word ~= "" then words[#words + 1] = word end
+        end
+    end
     local loot, missing = LootNames(e.node)
     -- A walk after its names arrive rebuilds the rows (Unchanged).
     if missing then H.lootPending[e.plugin] = true end
