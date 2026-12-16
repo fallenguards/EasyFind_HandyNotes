@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0] - 2026-12-16
+
+- With EasyFind 5.14.0, pins are found by what they are. Type rare for rare creatures, a plugin's group name such as Profession Knowledge, or skyriding glyph for the glyphs.
+- A pin whose title runs over several lines is named by its first line, and its other lines find it too.
+- With many HandyNotes plugins, searching no longer stutters. The pins are read again only when you click into the search bar, and a read that finds the same pins changes nothing.
+
 ## [1.0.5] - 2026-12-09
 
 - Large HandyNotes plugin sets no longer make the game stutter. The pins are read again only when you search, at most every 30 seconds, instead of on every redraw of the map, and their names are asked for a few at a time.
