@@ -336,14 +336,24 @@ function Harness.Coord(x, y)
 end
 
 -- HandyNotes' options as AceConfigRegistry hands them out: names maps a
--- plugin to its name there; a names of false makes the fetch throw.
+-- plugin to its name there, or to { name, groups }; a names of false makes
+-- the fetch throw.
 local function FakeLibStub(names)
     local reg = {}
     function reg:GetOptionsTable(app)
         if names == false then error("a plugin's options table is malformed") end
         if app ~= "HandyNotes" then return nil end
         local plugins = {}
-        for plugin, name in pairs(names) do plugins[plugin] = { type = "group", name = name } end
+        for plugin, name in pairs(names) do
+            local entry = { type = "group", name = type(name) == "table" and name.name or name }
+            -- groups: its Show groups setting's labels, built by a values function.
+            local groups = type(name) == "table" and name.groups
+            if groups then
+                entry.args = { display = { type = "group", args = { groupsHidden = { type = "multiselect",
+                    values = function(info) info.option.values = groups return groups end } } } }
+            end
+            plugins[plugin] = entry
+        end
         return { args = { plugins = { args = plugins } } }
     end
     return function(lib, silent)

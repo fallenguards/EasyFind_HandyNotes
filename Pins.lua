@@ -53,7 +53,7 @@ local RESTRICTION_EVENT = C_EventUtils and C_EventUtils.IsEventValid and C_Event
 -- Module state: HandyNotes once bound, the map list, per plugin its own
 -- rows and the pins EasyFind lists, what to walk again.
 local H = { ready = false, index = {}, lookup = {}, decor = {}, titles = {}, zones = {}, zoneOf = {}, npcs = {},
-            dirty = {}, all = true, gens = {}, lootPending = {} }
+            dirty = {}, all = true, gens = {}, lootPending = {}, groupLabels = {} }
 local events = CreateFrame("Frame")
 
 local function DB()
@@ -320,16 +320,52 @@ local function AddonTitle(addon)
     return C_AddOns.DoesAddOnExist(addon) and C_AddOns.GetAddOnMetadata(addon, "Title") or nil
 end
 
--- The plugin's name in HandyNotes' own options list.
-local function OptionsName(name)
+-- The plugin's entry in HandyNotes' own options list.
+local function PluginOptions(name)
     local reg = LibStub and LibStub("AceConfigRegistry-3.0", true)
     if not reg then return nil end
     -- The first fetch validates every plugin's options table, which may throw.
     local ok, opts = pcall(reg.GetOptionsTable, reg, "HandyNotes", "dialog", "EasyFind_HandyNotes")
     local plugins = ok and type(opts) == "table" and type(opts.args) == "table" and opts.args.plugins
     local entry = type(plugins) == "table" and type(plugins.args) == "table" and plugins.args[name]
-    local text = type(entry) == "table" and entry.name
+    return type(entry) == "table" and entry or nil
+end
+
+local function OptionsName(name)
+    local entry = PluginOptions(name)
+    local text = entry and entry.name
     return type(text) == "string" and text ~= "" and text or nil
+end
+
+local function FindOption(group, key, depth)
+    local args = type(group) == "table" and group.args
+    if type(args) ~= "table" or depth > 4 then return nil end
+    if type(args[key]) == "table" then return args[key] end
+    for _, child in pairs(args) do
+        local found = FindOption(child, key, depth + 1)
+        if found then return found end
+    end
+end
+
+-- A plugin's names for its group keys ("glyphs": "Skyriding Glyphs"), from
+-- its Show groups setting; none for a plugin without one.
+local function GroupLabels(name)
+    local labels = H.groupLabels[name]
+    if labels then return labels end
+    labels = {}
+    H.groupLabels[name] = labels
+    local option = FindOption(PluginOptions(name), "groupsHidden", 1)
+    local values = option and option.values
+    if type(values) == "function" then
+        local ok, got = pcall(values, { option = option })
+        values = ok and got or nil
+    end
+    if type(values) == "table" then
+        for key, label in pairs(values) do
+            if type(key) == "string" and type(label) == "string" and not issecretvalue(label) then labels[key] = label end
+        end
+    end
+    return labels
 end
 
 local function PluginTitle(name)
@@ -822,8 +858,12 @@ local function Keywords(e)
         local value = Field(e.node, field)
         if type(value) == "table" and field == "group" then value = GroupLabel(value) end
         local word = AddKind(words, value)
-        -- Its group is what it is, for EasyFind's rows (API kind, MINOR 20).
-        if field == "group" and word then e.kind = word end
+        -- Its group is what it is, for EasyFind's rows (API kind, MINOR 20),
+        -- as its plugin names the group.
+        if field == "group" then
+            local label = type(value) == "string" and GroupLabels(e.plugin)[value]
+            e.kind = (label and AddKind(words, label)) or word or e.kind
+        end
     end
     if Field(e.node, "group") == nil and type(Field(e.node, "npc")) == "number" then
         e.kind = AddKind(words, "rare")

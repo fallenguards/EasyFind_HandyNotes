@@ -510,6 +510,23 @@ function T.a_group_objects_label_is_a_word()
     Eq(Row(rows, "Snapper").kind, "pet battles")
 end
 
+-- A group given as a key is found by the name its plugin's Show groups
+-- setting gives it, the key kept.
+function T.a_group_key_is_found_by_its_plugins_name_for_it()
+    local nodes = { [DUROTAR] = { [Coord(0.4, 0.4)] = { label = "Brightwing Estate", group = "glyphs" },
+                                  [Coord(0.5, 0.5)] = { label = "Ancient Tome", group = "professionknowledge" },
+                                  [Coord(0.6, 0.6)] = { label = "Smelly Trash Pile", group = "junk" } } }
+    local ctx = Load({ plugins = { MidnightTreasures = Harness.Plugin(nodes) },
+                       optionNames = { MidnightTreasures = { name = "Midnight Treasures", groups = {
+                           glyphs = "Skyriding Glyphs", professionknowledge = "Profession Knowledge" } } } })
+    local rows = Harness.Rows(ctx)
+    Eq(Harness.Find(rows, "skyriding glyph"), "Brightwing Estate", "the plugin's name for the group")
+    Eq(Harness.Find(rows, "glyphs"), "Brightwing Estate", "the key still")
+    Eq(Harness.Find(rows, "profession knowledge"), "Ancient Tome")
+    Eq(Row(rows, "Brightwing Estate").kind, "skyriding glyphs", "its kind for EasyFind's rows")
+    Eq(Row(rows, "Smelly Trash Pile").kind, "junk", "a group the setting does not name keeps its key")
+end
+
 function T.the_empty_scope_lists_easyfinds_rows_on_the_players_map()
     local ctx = Listed()
     ctx.world.map = ORGRIMMAR
