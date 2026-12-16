@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.1] - 2026-12-16
+
+- Nothing runs right after you log in anymore. The pins are read the first time you click into the search bar.
+- Pins still waiting on their loot names are no longer read again each time the search updates, which caused a stutter while item names loaded.
+
 ## [1.1.0] - 2026-12-16
 
 - With EasyFind 5.14.0, pins are found by what they are. Type rare for rare creatures, a plugin's group name such as Profession Knowledge, or skyriding glyph for the glyphs.
