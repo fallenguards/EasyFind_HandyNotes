@@ -32,6 +32,9 @@ local NOTE_FIELDS = { "description", "note", "desc" }
 -- A node's own word for what it is ("auctioneers", "Herbalism", "rare").
 local KIND_FIELDS = { "category", "group", "type", "profession", "description" }
 local KIND_MAX = 40   -- longer text is a note, not a kind
+-- The skyriding spell the glyph group's pins ask for: its name, in the
+-- client's language, makes "skyriding glyph" find them.
+local SKYRIDING_SPELL, GLYPH_GROUP = 376777, "glyphs"
 
 local C_Map, C_Item, C_QuestLog, C_Spell, C_CurrencyInfo, C_Timer, C_AddOns =
       C_Map, C_Item, C_QuestLog, C_Spell, C_CurrencyInfo, C_Timer, C_AddOns
@@ -864,6 +867,8 @@ local function Keywords(e)
         if field == "group" then
             local label = type(value) == "string" and GroupLabels(e.plugin)[value]
             e.kind = (label and AddKind(words, label)) or word or e.kind
+            local skyriding = value == GLYPH_GROUP and C_Spell.GetSpellName(SKYRIDING_SPELL)
+            if type(skyriding) == "string" and skyriding ~= "" then words[#words + 1] = skyriding:lower() end
         end
     end
     if Field(e.node, "group") == nil and type(Field(e.node, "npc")) == "number" then

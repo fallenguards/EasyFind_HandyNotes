@@ -527,6 +527,18 @@ function T.a_group_key_is_found_by_its_plugins_name_for_it()
     Eq(Row(rows, "Smelly Trash Pile").kind, "junk", "a group the setting does not name keeps its key")
 end
 
+-- The glyph group's pins answer to the skyriding spell's name too.
+function T.glyph_pins_answer_to_skyriding()
+    local nodes = { [DUROTAR] = { [Coord(0.4, 0.4)] = { label = "Amani Pass", group = "glyphs" },
+                                  [Coord(0.6, 0.6)] = { label = "Smelly Trash Pile", group = "junk" } } }
+    local ctx = Load({ plugins = { MidnightTreasures = Harness.Plugin(nodes) },
+                       optionNames = { MidnightTreasures = { name = "Midnight Treasures", groups = { glyphs = "Glyphs" } } } })
+    ctx.spells[376777] = "Skyriding Basics"
+    local rows = Harness.Rows(ctx)
+    Eq(Harness.Find(rows, "skyriding glyph"), "Amani Pass")
+    Eq(Harness.Find(rows, "skyriding"), "Amani Pass", "no other group's pin")
+end
+
 function T.the_empty_scope_lists_easyfinds_rows_on_the_players_map()
     local ctx = Listed()
     ctx.world.map = ORGRIMMAR
