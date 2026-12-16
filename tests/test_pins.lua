@@ -238,9 +238,11 @@ function T.plugin_title_from_its_addon_with_prefix_and_colors_dropped()
     Eq(PluginLine(Load(), "Fel Chest"), "HandyNotes: Treasures", "title")
 end
 
-function T.plugin_title_is_its_name_in_handynotes_options_first()
-    local ctx = Load({ optionNames = { Treasures = "Treasure Hunter" } })
-    Eq(PluginLine(ctx, "Fel Chest"), "HandyNotes: Treasure Hunter", "title")
+function T.plugin_title_is_its_addons_then_its_name_in_handynotes_options()
+    local ctx = Load({ optionNames = { Treasures = "TreasuresFolder" } })
+    Eq(PluginLine(ctx, "Fel Chest"), "HandyNotes: Treasures", "the addon's title over a folder-like options name")
+    ctx = Load({ addons = {}, plugins = { Hunter = Treasures() }, optionNames = { Hunter = "Treasure Hunter" } })
+    Eq(PluginLine(ctx, "Fel Chest"), "HandyNotes: Treasure Hunter", "no addon of its name: its options name")
 end
 
 function T.plugin_title_survives_options_that_throw()

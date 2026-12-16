@@ -375,7 +375,9 @@ end
 local function PluginTitle(name)
     local title = H.titles[name]
     if title then return title end
-    title = OptionsName(name) or AddonTitle(name) or AddonTitle("HandyNotes_" .. name)
+    -- The addon's title first: a plugin's options name may be its folder's
+    -- ("ShadowlandsTreasures") or carry its version ("MapNotes - 3.8.0").
+    title = AddonTitle(name) or AddonTitle("HandyNotes_" .. name) or OptionsName(name)
     title = title and (Strip(title):gsub("^HandyNotes:%s*", "")) or (name:gsub("^HandyNotes_", ""))
     H.titles[name] = title
     return title
