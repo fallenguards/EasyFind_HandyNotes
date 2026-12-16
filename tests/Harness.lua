@@ -340,8 +340,12 @@ end
 -- the fetch throw.
 local function FakeLibStub(names)
     local reg = {}
-    function reg:GetOptionsTable(app)
+    function reg:GetOptionsTable(app, uiType, uiName)
         if names == false then error("a plugin's options table is malformed") end
+        -- The registry's own check (AceConfigRegistry-3.0 validateGetterArgs).
+        if not (type(uiName) == "string" and uiName:match("[A-Za-z]%-[0-9]")) then
+            error("AceConfigRegistry-3.0: Requesting options table: 'uiName' - badly formatted or missing version number")
+        end
         if app ~= "HandyNotes" then return nil end
         local plugins = {}
         for plugin, name in pairs(names) do

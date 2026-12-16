@@ -324,8 +324,9 @@ end
 local function PluginOptions(name)
     local reg = LibStub and LibStub("AceConfigRegistry-3.0", true)
     if not reg then return nil end
-    -- The first fetch validates every plugin's options table, which may throw.
-    local ok, opts = pcall(reg.GetOptionsTable, reg, "HandyNotes", "dialog", "EasyFind_HandyNotes")
+    -- The first fetch validates every plugin's options table, which may throw;
+    -- the registry refuses a ui name without a version.
+    local ok, opts = pcall(reg.GetOptionsTable, reg, "HandyNotes", "dialog", "EasyFind_HandyNotes-1.0")
     local plugins = ok and type(opts) == "table" and type(opts.args) == "table" and opts.args.plugins
     local entry = type(plugins) == "table" and type(plugins.args) == "table" and plugins.args[name]
     return type(entry) == "table" and entry or nil
