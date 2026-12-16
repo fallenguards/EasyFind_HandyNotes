@@ -197,8 +197,8 @@ local function ItemName(id)
     return name
 end
 
--- The names of what the pin drops, as far as the client knows them; true
--- second when one is still on its way.
+-- The names of what the pin drops, as far as the client knows them; the
+-- ids still on their way second, else false.
 local function LootNames(node)
     local loot = Field(node, "loot")
     if type(loot) ~= "table" then return nil, false end
@@ -206,9 +206,22 @@ local function LootNames(node)
     for i = 1, #loot do
         local id = LootItem(loot[i])
         local name = id and ItemName(id)
-        if name then names[#names + 1] = name elseif id then missing = true end
+        if name then
+            names[#names + 1] = name
+        elseif id then
+            missing = missing or {}
+            missing[#missing + 1] = id
+        end
     end
     return names, missing
+end
+
+-- Whether a name the pin's words waited on has come.
+local function LootArrived(ids)
+    for i = 1, #ids do
+        if C_Item.GetItemNameByID(ids[i]) then return true end
+    end
+    return false
 end
 
 -- A pin without a text field, named from the ids it carries.
@@ -846,6 +859,12 @@ end
 -- call a rare.
 local function Keywords(e)
     if e.keywords then return e.keywords end
+    -- Words made while loot names were on their way: made again only once
+    -- one of them has come, not at every ask (each decoration refresh).
+    if e.lootWaiting and not LootArrived(e.lootWaiting) then
+        H.lootPending[e.plugin] = true
+        return e.partialWords
+    end
     local words = { PluginTitle(e.plugin):lower() }
     -- The name text's other lines ("==> Silithus" under a portal room).
     local text = NameText(e.node)
@@ -876,7 +895,11 @@ local function Keywords(e)
     if Field(e.node, "group") == nil and type(Field(e.node, "npc")) == "number" then
         e.kind = AddKind(words, "rare")
     end
-    if not missing then e.keywords = words end
+    if missing then
+        e.partialWords, e.lootWaiting = words, missing
+    else
+        e.keywords, e.partialWords, e.lootWaiting = words, nil, nil
+    end
     return words
 end
 

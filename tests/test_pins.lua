@@ -529,6 +529,27 @@ function T.a_group_key_is_found_by_its_plugins_name_for_it()
     Eq(Row(rows, "Smelly Trash Pile").kind, "junk", "a group the setting does not name keeps its key")
 end
 
+-- A pin whose loot names are on their way keeps its words between asks:
+-- made again, and its items asked for again, only once a name has come.
+function T.waiting_loot_words_are_kept_until_a_name_comes()
+    local nodes = { [DUROTAR] = { [Coord(0.4, 0.4)] = { npc = 9100, loot = { 5001, 5002 } } } }
+    local ctx = Load({ plugins = { Treasures = Harness.Plugin(nodes) } })
+    ctx.creatures[9100], ctx.npcs[9100] = true, "Bonecrusher"
+    Harness.Rows(ctx)
+    ctx.Advance(10)
+    local function Asked() local n = 0 for _, r in ipairs(ctx.requested) do if r:find("^item ") then n = n + 1 end end return n end
+    ctx.decorator.words()
+    local before = Asked()
+    for _ = 1, 5 do ctx.decorator.words() end
+    Eq(Asked(), before, "no name came: nothing made or asked again")
+    ctx.items[5001] = "Bonecrusher's Maul"
+    local words = table.concat(ctx.decorator.words().npc[9100], ", ")
+    True(words:find("bonecrusher's maul", 1, true) ~= nil, "the name that came is a word: " .. words)
+    ctx.items[5002] = "Crusher Pauldrons"
+    words = table.concat(ctx.decorator.words().npc[9100], ", ")
+    True(words:find("crusher pauldrons", 1, true) ~= nil, "and the last: " .. words)
+end
+
 -- The glyph group's pins answer to the skyriding spell's name too.
 function T.glyph_pins_answer_to_skyriding()
     local nodes = { [DUROTAR] = { [Coord(0.4, 0.4)] = { label = "Amani Pass", group = "glyphs" },
