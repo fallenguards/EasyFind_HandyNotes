@@ -26,7 +26,6 @@ local COSMIC, AZEROTH = 946, 947
 local WALK_MS = 4                          -- each frame's share of the pin walk
 local RESOLVE_WAIT, RESOLVE_TRIES = 2, 3   -- names the server has not sent yet
 local REWALK_GAP = 30                      -- seconds at least between two walks after a redraw
-local LOGIN_WALK_WAIT = 3                  -- after login's own loading
 local NAME_FIELDS = { "label", "name", "title", "text", "desc" }
 local NOTE_FIELDS = { "description", "note", "desc" }
 -- A node's own word for what it is ("auctioneers", "Herbalism", "rare").
@@ -727,6 +726,12 @@ StartWalk = function()
     wipe(H.dirty)
     H.walked = true
     H.lastWalk = GetTime()
+    -- EasyFind's creature lookups built a slice at a time while the pins are
+    -- read: built whole by the first lookup, they held a frame 47 ms.
+    if not H.warmed and API.WarmCreatureIndex then
+        H.warmed = true
+        API.WarmCreatureIndex()
+    end
     if #plugins == 0 then
         Refresh()
         return
@@ -734,8 +739,16 @@ StartWalk = function()
     H.walking = true
     local maps, m, p = MapList(), 1, 1
     local cur = {}
+    -- Each plugin's group names first, one a frame: the first read checks
+    -- every plugin's options and each walks its plugin's points.
+    local labelled = 0
     local function Step()
         if InLockdown() then return Hold(Step) end
+        if labelled < #plugins then
+            labelled = labelled + 1
+            GroupLabels(plugins[labelled])
+            return C_Timer.After(0, Step)
+        end
         local deadline = debugprofilestop() + WALK_MS
         repeat
             if not cur.iter then
@@ -771,7 +784,12 @@ end
 -- the gap is up. Never from the rows EasyFind rebuilds at our own Refresh:
 -- 1.0.5 took that for a search and walked every map each 30 s (2026-12-12).
 local function Freshen()
-    if not (H.walked and (H.all or next(H.dirty))) or H.walking or H.rewalk then return end
+    -- Nothing is walked at login: the first focus walks every plugin.
+    if not H.walked then
+        if H.ready then StartWalk() end
+        return
+    end
+    if not (H.all or next(H.dirty)) or H.walking or H.rewalk then return end
     local wait = (H.lastWalk or 0) + REWALK_GAP - GetTime()
     if wait <= 0 then return StartWalk() end
     H.rewalk = true
@@ -1236,10 +1254,6 @@ events:SetScript("OnEvent", function(_, event)
         hooksecurefunc(H.hn, "UpdateWorldMap", function() MarkDirty() end)
         if FOCUS_EVENT then API.On("easyfind", "searchFocused", Freshen) end
         WatchZone()
-        -- Pins known before the first search, and EasyFind's rows marked.
-        C_Timer.After(LOGIN_WALK_WAIT, function()
-            if not H.walked then StartWalk() end
-        end)
     elseif event == RESTRICTION then
         Resume()
     else
