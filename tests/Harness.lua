@@ -289,7 +289,19 @@ local function FakeAPI(ctx, opts)
     function API.WarmCreatureIndex() ctx.warmed = (ctx.warmed or 0) + 1 end
     -- Where the rows let the frame go (EasyFind 5.4.0 on).
     function API.SliceCheckpoint() rec.checkpoints = (rec.checkpoints or 0) + 1 end
-    function API.HasAction(id, name) return id == "gps" and name == "navigate" and ctx.world.gps end
+    function API.HasAction(id, name)
+        if id == "notes" and name == "checklistKinds" then return ctx.world.notesTicks == true end
+        return id == "gps" and name == "navigate" and ctx.world.gps
+    end
+    -- List buttons and checklists (EasyFind MINOR 22): recorded.
+    function API.LinkChecklists(id, handlers) rec.linked = { id = id, handlers = handlers } end
+    function API.RegisterListAction(def) rec.listAction = def return true end
+    function API.LinkedChecklist(id, key, title, make)
+        rec.checklist = { id = id, key = key, title = title, make = make }
+        return ctx.world.notes ~= false and 7 or nil
+    end
+    function API.SyncChecklist(noteID, entries) rec.synced = { noteID = noteID, entries = entries } end
+    function API.OpenNote(noteID) rec.opened = noteID end
     function API.CallAction(id, name, dest, o)
         rec.actions[#rec.actions + 1] = { id = id, name = name, dest = dest, opts = o }
         return true

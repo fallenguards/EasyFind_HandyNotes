@@ -1066,4 +1066,74 @@ function T.the_rows_sort_lets_the_frame_go()
     Eq(#ctx.errors, 0, "errors")
 end
 
+-- The Save as checklist button over a list of pins (EasyFind MINOR 22).
+local function Buttoned(opts)
+    opts = opts or {}
+    opts.apiMinor = 23
+    local ctx = Load(opts)
+    return ctx, Harness.Rows(ctx), ctx.api.listAction
+end
+
+function T.a_list_of_pins_gets_the_button_a_plain_search_does_not()
+    local ctx, rows, button = Buttoned()
+    True(button ~= nil and button.key == "handynotes", "registered as the extension's")
+    Eq(ctx.api.linked.handlers.category.key, "HandyNotes", "its notes under a HandyNotes category")
+    Eq(button.label(rows, false), nil, "a plain search")
+    Eq(button.label(rows, true), "Save as checklist (5 pins)", "the @hn list")
+    Eq(button.tooltip(rows, false), nil, "no hover on a plain search")
+    Eq(#button.tooltip(rows, true).rows, 5, "the hover names the pins")
+end
+
+function T.a_pin_done_is_left_out_and_one_pin_is_no_list()
+    local ctx, rows, button = Buttoned()
+    for _, row in ipairs(rows) do row.pinDone = row.name ~= "Old Crate" and row.name ~= "Fel Chest" or nil end
+    Eq(button.label(rows, true), "Save as checklist (2 pins)", "the two left")
+    Row(rows, "Fel Chest").pinDone = true
+    Eq(button.label(rows, true), nil, "one pin left")
+    Eq(#ctx.errors, 0, "errors")
+end
+
+function T.the_click_saves_the_pins_left_a_quest_pin_as_a_quest_line()
+    local ctx, rows, button = Buttoned()
+    ctx.world.notesTicks = true
+    button.onClick(rows)
+    local saved = ctx.api.synced.entries
+    Eq(#saved, 5, "every pin left")
+    Eq(ctx.api.checklist.key, "list", "pins of several maps go to one list")
+    Eq(ctx.api.checklist.title, "Map pins to visit")
+    local crate
+    for _, entry in ipairs(saved) do
+        if entry.line.text == "Old Crate" then crate = entry end
+    end
+    True(crate ~= nil and crate.line.link == "quest" and crate.line.quest == 501, "the pin with a quest ticks by it")
+    True(saved[1].ref:find("^Treasures:%d+:%d+") ~= nil, "a pin is kept by its plugin, map and spot: " .. saved[1].ref)
+    Eq(ctx.api.opened, 7, "the note opens")
+end
+
+function T.one_maps_pins_go_to_that_maps_note()
+    local ctx, rows, button = Buttoned()
+    local durotar = {}
+    for _, row in ipairs(rows) do
+        if row.mapID == DUROTAR then durotar[#durotar + 1] = row end
+    end
+    button.onClick(durotar)
+    Eq(ctx.api.checklist.key, "map:" .. DUROTAR)
+    Eq(ctx.api.checklist.title, "Durotar pins")
+    Eq(#ctx.api.synced.entries, 3)
+    True(ctx.api.synced.entries[1].line.link == nil, "a Notes that ticks only items takes the names")
+end
+
+function T.without_notes_one_chat_line_says_what_it_needs()
+    local ctx, rows, button = Buttoned()
+    ctx.world.notes = false
+    button.onClick(rows)
+    Eq(ctx.api.synced, nil, "nothing saved")
+    True(#ctx.printed > 0 and ctx.printed[#ctx.printed]:find("Notes Extension", 1, true) ~= nil, "the chat line")
+end
+
+function T.an_easyfind_before_scoped_list_buttons_registers_none()
+    local ctx = Load({ apiMinor = 21 })
+    Eq(ctx.api.listAction, nil)
+end
+
 return T

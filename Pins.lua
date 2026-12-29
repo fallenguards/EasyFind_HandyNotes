@@ -303,6 +303,13 @@ local function IsDone(node)
     return false
 end
 
+-- A pin's one quest: Notes ticks its line when the game counts it done.
+local function PinQuest(node)
+    local quest = Field(node, "quest")
+    if type(quest) == "table" and #quest == 1 then quest = quest[1] end
+    return type(quest) == "number" and quest or nil
+end
+
 -- ==== HandyNotes ===========================================================
 
 local function Bind()
@@ -949,7 +956,8 @@ local function Rows()
                 if not seen[key] then
                     seen[key] = true
                     out[#out + 1] = { name = e.name, icon = e.icon, mapID = e.mapID, coord = e.coord, plugin = plugin,
-                                      keywords = Keywords(e), kind = e.kind,
+                                      keywords = Keywords(e), kind = e.kind, pinQuest = PinQuest(e.node),
+                                      pinDone = e.done or nil,
                                       searchCommandDesc = sformat(L["PIN_FMT"], ZoneName(e.mapID)) }
                 end
             end
@@ -1181,6 +1189,81 @@ API.RegisterSearchProvider({
     place = Place,
     browse = Browse,
 })
+
+-- ==== a list of pins saved as a checklist ====================================
+
+local TIP_NAMES = 10   -- names the button's hover shows
+
+local function PinLeft(row)
+    return row.plugin ~= nil and row.coord ~= nil and not row.pinDone
+end
+
+local function LeftCount(rows)
+    local n = 0
+    for i = 1, #rows do
+        if PinLeft(rows[i]) then n = n + 1 end
+    end
+    return n
+end
+
+-- The pins left as lines for Notes, and their one map if they share it.
+local function ChecklistEntries(rows)
+    local out, mapID = {}, nil
+    for i = 1, #rows do
+        local row = rows[i]
+        if PinLeft(row) then
+            local line = row.pinQuest and { link = "quest", quest = row.pinQuest, text = row.name } or { text = row.name }
+            out[#out + 1] = { ref = tostring(row.plugin) .. ":" .. tostring(row.mapID) .. ":" .. tostring(row.coord), line = line }
+            if #out == 1 then mapID = row.mapID elseif mapID ~= row.mapID then mapID = false end
+        end
+    end
+    return out, mapID or nil
+end
+
+local function NotesOn()
+    local State = C_AddOns and C_AddOns.GetAddOnEnableState
+    if not State then return false end
+    local ok, state = pcall(State, "EasyFind_Notes", UnitGUID("player"))
+    return ok and (tonumber(state) or 0) > 0
+end
+
+-- One note a map, one for a list across maps.
+local function SaveChecklist(rows)
+    local entries, mapID = ChecklistEntries(rows)
+    if #entries == 0 then return end
+    local noteID = API.LinkedChecklist(KEY, mapID and ("map:" .. mapID) or "list",
+        mapID and sformat(L["NOTE_ZONE_FMT"], ZoneName(mapID)) or L["NOTE_TITLE"], true)
+    if not noteID then return print("|cff66ccff" .. L["EXT_NAME"] .. ":|r " .. L["NEED_NOTES"]) end
+    -- A Notes that ticks only items takes the names, to tick by hand.
+    if not (API.HasAction and API.HasAction("notes", "checklistKinds")) then
+        for i = 1, #entries do entries[i].line = { text = entries[i].line.text } end
+    end
+    API.SyncChecklist(noteID, entries)
+    API.OpenNote(noteID)
+end
+
+local function ChecklistLabel(rows, scoped)
+    -- A plain search is no list to save.
+    if not scoped then return nil end
+    local n = LeftCount(rows)
+    return n >= 2 and sformat(L["LIST_CHECKLIST_FMT"], n) or nil
+end
+
+local function ChecklistTip(rows, scoped)
+    if not scoped or LeftCount(rows) < 2 then return nil end
+    local taken = {}
+    for i = 1, #rows do
+        local row = rows[i]
+        if PinLeft(row) then taken[#taken + 1] = #taken < TIP_NAMES and { name = row.name } or row end
+    end
+    return { text = NotesOn() and L["LIST_CHECKLIST_TIP"] or L["NEED_NOTES"], rows = taken }
+end
+ns.Checklist = { Entries = ChecklistEntries, Label = ChecklistLabel, Tip = ChecklistTip, Save = SaveChecklist }
+
+if (API.MINOR or 0) >= 22 and API.RegisterListAction and API.LinkChecklists then
+    API.LinkChecklists(KEY, { category = { key = "HandyNotes", label = L["EXT_NAME"] } })
+    API.RegisterListAction({ key = KEY, extension = KEY, label = ChecklistLabel, onClick = SaveChecklist, tooltip = ChecklistTip })
+end
 
 -- EasyFind's rows the decorator takes, by the creature's id and by name
 -- on a map (place and service rows carry no id): asked before applies.
