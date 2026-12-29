@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.0] - 2026-12-29
+
+- A "Save as checklist" button above a list of pins opened with @hn, when two or more of them are not done yet. A click saves them as a checklist in EasyFind: Notes Extension. A pin tied to a quest ticks itself once the game counts it done, and the others are names to tick by hand. Pins of one map go to that map's checklist, any other list to one called Map pins to visit.
+- The button needs EasyFind 5.17.0 or later and EasyFind: Notes Extension.
+
 ## [1.1.1] - 2026-12-16
 
 - Nothing runs right after you log in anymore. The pins are read the first time you click into the search bar.
