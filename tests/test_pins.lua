@@ -1131,8 +1131,44 @@ function T.without_notes_one_chat_line_says_what_it_needs()
     True(#ctx.printed > 0 and ctx.printed[#ctx.printed]:find("Notes Extension", 1, true) ~= nil, "the chat line")
 end
 
+-- The pins on this continent as one trip, each next stop the nearest to the last.
+function T.a_list_of_pins_is_one_route_nearest_first()
+    local ctx, rows = Buttoned()
+    local route = ctx.api.routeAction
+    ctx.world.map = ORGRIMMAR
+    Eq(route.label(rows, true), nil, "no GPS that plans trips")
+    ctx.world.gpsTrip = true
+    Eq(route.label(rows, false), nil, "a plain search")
+    local label = route.label(rows, true)
+    True(label ~= nil and label:find("^Route through these pins %(%d+%)$") ~= nil, tostring(label))
+    route.onClick(rows)
+    local call = ctx.api.actions[#ctx.api.actions]
+    Eq(call.name, "navigateTrip")
+    True(call.opts.popout)
+    Eq(tonumber(label:match("%d+")), #call.dest, "as many stops as the button says")
+    Eq(#route.tooltip(rows, true).rows, #call.dest, "and the hover names them")
+    local function At(stop)
+        local ci, pos = ctx.env.C_Map.GetWorldPosFromMapPos(stop.mapID, stop)
+        return ci, pos:GetXY()
+    end
+    local ci, x, y = At({ mapID = ORGRIMMAR, x = 0, y = 0 })
+    for i = 1, #call.dest do
+        local sci, sx, sy = At(call.dest[i])
+        Eq(sci, ci, "this continent only")
+        for k = i + 1, #call.dest do
+            local _, kx, ky = At(call.dest[k])
+            True((sx - x) ^ 2 + (sy - y) ^ 2 <= (kx - x) ^ 2 + (ky - y) ^ 2, "stop " .. i .. " is the nearest left")
+        end
+        x, y = sx, sy
+    end
+    for _, row in ipairs(rows) do row.pinDone = true end
+    Eq(route.label(rows, true), nil, "all done: no route")
+    Eq(#ctx.errors, 0, "errors")
+end
+
 function T.an_easyfind_before_scoped_list_buttons_registers_none()
     local ctx = Load({ apiMinor = 21 })
+    Eq(ctx.api.routeAction, nil)
     Eq(ctx.api.listAction, nil)
 end
 

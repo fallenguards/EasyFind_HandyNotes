@@ -1265,6 +1265,65 @@ if (API.MINOR or 0) >= 22 and API.RegisterListAction and API.LinkChecklists then
     API.RegisterListAction({ key = KEY, extension = KEY, label = ChecklistLabel, onClick = SaveChecklist, tooltip = ChecklistTip })
 end
 
+-- ==== a list of pins as one route ===========================================
+
+local MAX_STOPS = 12   -- a trip's stops, the nearest pins
+
+local function CanTour() return API.HasAction and API.HasAction("gps", "navigateTrip") end
+
+local function PlayerWorld()
+    local map = C_Map.GetBestMapForUnit("player")
+    local pos = map and C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return nil end
+    local ci, at = C_Map.GetWorldPosFromMapPos(map, pos)
+    if not at then return nil end
+    local x, y = at:GetXY()
+    return ci, x, y
+end
+
+-- The pins left on the player's continent, each next one the nearest to
+-- the last.
+local function TourStops(rows)
+    local ci, x, y = PlayerWorld()
+    if not ci then return {} end
+    local left, out = {}, {}
+    for i = 1, #rows do
+        local e = PinLeft(rows[i]) and EntryOf(rows[i])
+        if e and e.wx and e.ci == ci then left[#left + 1] = e end
+    end
+    while #left > 0 and #out < MAX_STOPS do
+        local best, bestD = 1, math.huge
+        for i = 1, #left do
+            local d = (left[i].wx - x) ^ 2 + (left[i].wy - y) ^ 2
+            if d < bestD then best, bestD = i, d end
+        end
+        local e = table.remove(left, best)
+        x, y = e.wx, e.wy
+        out[#out + 1] = Dest(e)
+    end
+    return out
+end
+
+local function TourLabel(rows, scoped)
+    if not (scoped and CanTour()) then return nil end
+    local n = #TourStops(rows)
+    if n < 2 then return nil end
+    return sformat(n == MAX_STOPS and L["LIST_ROUTE_NEAREST_FMT"] or L["LIST_ROUTE_FMT"], n)
+end
+
+local function TourTip(rows)
+    return { text = L["LIST_ROUTE_TIP"], rows = TourStops(rows) }
+end
+
+local function Tour(rows)
+    local stops = TourStops(rows)
+    if #stops > 0 then API.CallAction("gps", "navigateTrip", stops, { popout = true }) end
+end
+
+if (API.MINOR or 0) >= 22 and API.RegisterListAction then
+    API.RegisterListAction({ key = KEY .. "Route", extension = KEY, label = TourLabel, onClick = Tour, tooltip = TourTip })
+end
+
 -- EasyFind's rows the decorator takes, by the creature's id and by name
 -- on a map (place and service rows carry no id): asked before applies.
 local function Candidates()

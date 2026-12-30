@@ -204,6 +204,7 @@ local function Game(ctx, client)
             return at[1], { GetXY = function() return x, y end }
         end,
         GetBestMapForUnit = function() return w.map end,
+        GetPlayerMapPosition = function() return { x = 0, y = 0 } end,
         GetAreaInfo = function(id) return "Area " .. id end,
     }
     env.C_Item = {
@@ -291,11 +292,15 @@ local function FakeAPI(ctx, opts)
     function API.SliceCheckpoint() rec.checkpoints = (rec.checkpoints or 0) + 1 end
     function API.HasAction(id, name)
         if id == "notes" and name == "checklistKinds" then return ctx.world.notesTicks == true end
+        if name == "navigateTrip" then return ctx.world.gpsTrip == true end
         return id == "gps" and name == "navigate" and ctx.world.gps
     end
     -- List buttons and checklists (EasyFind MINOR 22): recorded.
     function API.LinkChecklists(id, handlers) rec.linked = { id = id, handlers = handlers } end
-    function API.RegisterListAction(def) rec.listAction = def return true end
+    function API.RegisterListAction(def)
+        if def.key == "handynotesRoute" then rec.routeAction = def else rec.listAction = def end
+        return true
+    end
     function API.LinkedChecklist(id, key, title, make)
         rec.checklist = { id = id, key = key, title = title, make = make }
         return ctx.world.notes ~= false and 7 or nil
