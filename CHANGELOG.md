@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.0] - 2026-12-31
+
+- A "Route through these pins" button on a list of pins opened with @hn, when two or more of them on your continent are not done yet. A click starts one route past them, up to 12 pins, the nearest first. It needs EasyFind 5.17.0 or later and EasyFind: GPS Navigation Extension.
+
 ## [1.2.0] - 2026-12-29
 
 - A "Save as checklist" button above a list of pins opened with @hn, when two or more of them are not done yet. A click saves them as a checklist in EasyFind: Notes Extension. A pin tied to a quest ticks itself once the game counts it done, and the others are names to tick by hand. Pins of one map go to that map's checklist, any other list to one called Map pins to visit.

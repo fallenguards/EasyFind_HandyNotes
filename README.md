@@ -18,4 +18,5 @@ Retail and WoW Forever.
 - Click a pin for directions with the [EasyFind: GPS Navigation Extension](https://www.curseforge.com/wow/addons/easyfind-gps-navigation-extension). Without it, retail puts the game's map waypoint on the pin.
 - Shift-click links the pin's spot in chat (retail).
 - `@hn` lists the pins on your map, with the results EasyFind has for them.
+- "Route through these pins" on a list opened with `@hn` starts one route past the pins not done yet, the nearest first (EasyFind 5.17 or later, with EasyFind: GPS Navigation Extension).
 - The filter menu can hide pins a plugin marks done and keep only the pins on your map.

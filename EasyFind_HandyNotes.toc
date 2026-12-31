@@ -2,7 +2,8 @@
 ## Title: EasyFind [HandyNotes]
 ## Notes: HandyNotes' map pins in EasyFind's search: find one by name, loot or zone, with directions through EasyFind's GPS. Requires HandyNotes.
 ## Author: justawower
-## Version: 1.2.0
+## Version: 1.3.0
+## X-EasyFind-News: 1.3.0 Click "Route through these pins" under a list opened with @hn for one route past the nearest pins you have left
 ## X-Curse-Project-ID: 1781530
 ## IconTexture: Interface\AddOns\EasyFind\textures\SpyglassMinimap
 ## Group: EasyFind
