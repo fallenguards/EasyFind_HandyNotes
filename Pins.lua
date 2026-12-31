@@ -1220,6 +1220,9 @@ local function ChecklistEntries(rows)
     return out, mapID or nil
 end
 
+-- Lacked, but EasyFind recommends it: its button opens that page (MINOR 27).
+local function Offered(addon) return API.ExtensionOffered and API.ExtensionOffered(addon) end
+
 local function NotesOn()
     local State = C_AddOns and C_AddOns.GetAddOnEnableState
     if not State then return false end
@@ -1257,7 +1260,7 @@ local function ChecklistTip(rows, scoped)
         local row = rows[i]
         if PinLeft(row) then taken[#taken + 1] = #taken < TIP_NAMES and { name = row.name } or row end
     end
-    return { text = NotesOn() and L["LIST_CHECKLIST_TIP"] or L["NEED_NOTES"], rows = taken }
+    return { text = (NotesOn() or Offered("EasyFind_Notes")) and L["LIST_CHECKLIST_TIP"] or L["NEED_NOTES"], rows = taken }
 end
 ns.Checklist = { Entries = ChecklistEntries, Label = ChecklistLabel, Tip = ChecklistTip, Save = SaveChecklist }
 
@@ -1270,7 +1273,9 @@ end
 
 local MAX_STOPS = 12   -- a trip's stops, the nearest pins
 
-local function CanTour() return API.HasAction and API.HasAction("gps", "navigateTrip") end
+local function CanTour()
+    return API.HasAction and API.HasAction("gps", "navigateTrip") or Offered("EasyFind_GPS")
+end
 
 local function PlayerWorld()
     local map = C_Map.GetBestMapForUnit("player")

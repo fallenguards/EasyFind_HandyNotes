@@ -1131,6 +1131,18 @@ function T.without_notes_one_chat_line_says_what_it_needs()
     True(#ctx.printed > 0 and ctx.printed[#ctx.printed]:find("Notes Extension", 1, true) ~= nil, "the chat line")
 end
 
+-- EasyFind recommends what is lacked: the buttons say what they do, their
+-- click is EasyFind's (that extension's page).
+function T.without_notes_or_gps_the_buttons_stay_when_easyfind_recommends_them()
+    local ctx, rows, button = Buttoned()
+    local route = ctx.api.routeAction
+    ctx.world.notes, ctx.world.map = false, ORGRIMMAR
+    Eq(button.tooltip(rows, true).text, "A checklist needs the EasyFind: Notes Extension.")
+    ctx.env.EasyFind.API.ExtensionOffered = function() return true end
+    True(button.tooltip(rows, true).text:find("Saves these pins as a checklist", 1, true) == 1)
+    True(route.label(rows, true) ~= nil, "a route, for a player without the GPS")
+end
+
 -- The pins on this continent as one trip, each next stop the nearest to the last.
 function T.a_list_of_pins_is_one_route_nearest_first()
     local ctx, rows = Buttoned()
