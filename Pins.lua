@@ -1246,7 +1246,8 @@ local function ChecklistLabel(rows, scoped)
     -- A plain search is no list to save.
     if not scoped then return nil end
     local n = LeftCount(rows)
-    return n >= 2 and sformat(L["LIST_CHECKLIST_FMT"], n) or nil
+    if n < 2 then return nil end
+    return sformat(L["LIST_CHECKLIST_FMT"], n), n
 end
 
 local function ChecklistTip(rows, scoped)
@@ -1262,7 +1263,7 @@ ns.Checklist = { Entries = ChecklistEntries, Label = ChecklistLabel, Tip = Check
 
 if (API.MINOR or 0) >= 22 and API.RegisterListAction and API.LinkChecklists then
     API.LinkChecklists(KEY, { category = { key = "HandyNotes", label = L["EXT_NAME"] } })
-    API.RegisterListAction({ key = KEY, extension = KEY, label = ChecklistLabel, onClick = SaveChecklist, tooltip = ChecklistTip })
+    API.RegisterListAction({ key = KEY, extension = KEY, kind = "checklist", label = ChecklistLabel, onClick = SaveChecklist, tooltip = ChecklistTip })
 end
 
 -- ==== a list of pins as one route ===========================================
@@ -1308,7 +1309,7 @@ local function TourLabel(rows, scoped)
     if not (scoped and CanTour()) then return nil end
     local n = #TourStops(rows)
     if n < 2 then return nil end
-    return sformat(n == MAX_STOPS and L["LIST_ROUTE_NEAREST_FMT"] or L["LIST_ROUTE_FMT"], n)
+    return sformat(n == MAX_STOPS and L["LIST_ROUTE_NEAREST_FMT"] or L["LIST_ROUTE_FMT"], n), n
 end
 
 local function TourTip(rows)
@@ -1321,7 +1322,7 @@ local function Tour(rows)
 end
 
 if (API.MINOR or 0) >= 22 and API.RegisterListAction then
-    API.RegisterListAction({ key = KEY .. "Route", extension = KEY, label = TourLabel, onClick = Tour, tooltip = TourTip })
+    API.RegisterListAction({ key = KEY .. "Route", extension = KEY, kind = "route", label = TourLabel, onClick = Tour, tooltip = TourTip })
 end
 
 -- EasyFind's rows the decorator takes, by the creature's id and by name
