@@ -57,12 +57,13 @@ function T.registers_the_provider_with_known_fields()
     end
 end
 
--- A pin is found by typing its name: never only behind @hn, a pin word or
--- the filter.
-function T.pins_are_searched_from_the_first_keystroke()
+-- Pins are loaded when a search asks for them, not when the bar is merely
+-- focused: the walk over every plugin is too costly for focus.
+function T.pins_are_loaded_when_a_search_needs_them()
     local p = Harness.Load().provider
-    Eq(p.eager, true, "eager")
-    Eq(p.lazy, nil, "lazy")
+    Eq(p.lazy, true, "lazy")
+    Eq(p.lowResults, true, "lowResults")
+    Eq(p.eager, nil, "not eager")
 end
 
 function T.registers_the_row_decorator_with_known_fields()

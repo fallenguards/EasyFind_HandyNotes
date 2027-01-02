@@ -791,11 +791,10 @@ end
 -- the gap is up. Never from the rows EasyFind rebuilds at our own Refresh:
 -- 1.0.5 took that for a search and walked every map each 30 s (2026-12-12).
 local function Freshen()
-    -- Nothing is walked at login: the first focus walks every plugin.
-    if not H.walked then
-        if H.ready then StartWalk() end
-        return
-    end
+    -- Nothing is walked at login or on a mere focus. The first walk waits
+    -- until a search asks for our rows; after that a focus refreshes plugins
+    -- whose pins changed.
+    if not H.walked then return end
     if not (H.all or next(H.dirty)) or H.walking or H.rewalk then return end
     local wait = (H.lastWalk or 0) + REWALK_GAP - GetTime()
     if wait <= 0 then return StartWalk() end
@@ -1178,8 +1177,12 @@ API.RegisterSearchProvider({
     label = L["PROVIDER_LABEL"],
     extension = KEY,
     words = { "pin", "pins", "handynotes" },
-    -- Found by name in any search; @hn only narrows to them.
-    eager = true,
+    -- Found by name when a search has few other matches; @hn only narrows to them.
+    -- Load on a search that asks for us (its words, filter or low results),
+    -- not when the bar is focused: walking every HandyNotes plugin on focus
+    -- drops the frame rate for several seconds.
+    lazy = true,
+    lowResults = true,
     aliases = { "pins", "handynotes", "hn" },
     options = OPTIONS,
     rows = Rows,
