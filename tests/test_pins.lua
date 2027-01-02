@@ -127,7 +127,7 @@ function T.the_walk_waits_out_a_chat_lockdown()
     local ctx = Load({ plugins = { Treasures = handler }, login = false })
     ctx.Fire("PLAYER_LOGIN")
     ctx.world.lockdown = true
-    ctx.Focus()   -- the first walk starts at the first focus
+    ctx.provider.rows()   -- the first search starts the walk
     ctx.Advance(3)
     Eq(handler.calls, 0, "no plugin read in a lockdown")
     True(RestrictionListened(ctx), "listens for the lockdown's end")
@@ -154,7 +154,7 @@ function T.a_plugin_gone_mid_walk_is_skipped()
         ctx.hn.plugins.Rares = nil
         return read(self, ...)
     end
-    ctx.Focus()   -- the first walk starts at the first focus
+    ctx.provider.rows()   -- the first search starts the walk
     ctx.Advance(3)
     Eq(#ctx.errors, 0, "errors")
     True(Row(ctx.provider.rows(), "Sunken Chest") ~= nil, "the rest walked")
@@ -169,7 +169,7 @@ function T.a_lockdown_mid_walk_holds_the_rest_until_it_lifts()
         if self.calls == 2 then ctx.world.lockdown, atLock = true, ctx.ran end
         return read(self, ...)
     end
-    ctx.Focus()   -- the first walk starts at the first focus
+    ctx.provider.rows()   -- the first search starts the walk
     ctx.Advance(3)
     local held = handler.calls
     True(atLock ~= nil and held < MAP_COUNT, "held part way, read " .. held)
@@ -573,13 +573,17 @@ function T.the_empty_scope_lists_easyfinds_rows_on_the_players_map()
     True(not ctx.decorator.browse({ name = "Fel Seller", mapID = HELLFIRE }), "elsewhere")
 end
 
--- Nothing search-related runs at login: the first focus walks the pins.
-function T.pins_are_walked_at_the_first_focus_never_at_login()
+-- Nothing search-related runs at login or on focus: the first search walks the pins.
+function T.pins_are_walked_at_the_first_search_never_at_login_or_focus()
     local ctx = Listed()
     ctx.Advance(30)
     Eq(ctx.hn.plugins.NPCs.calls, 0, "nothing walked after login")
     Eq(ctx.warmed or 0, 0, "nothing asked of EasyFind")
     ctx.Focus()
+    ctx.Advance(10)
+    Eq(ctx.hn.plugins.NPCs.calls, 0, "nothing walked on focus")
+    Eq(ctx.warmed or 0, 0, "focus asks nothing of EasyFind")
+    ctx.provider.rows()
     ctx.Advance(10)
     True(Applies(ctx, { name = "Faruza", npcID = 3200, mapID = DUROTAR, mapSearchResult = true }), "EasyFind's row marked")
     local walked = ctx.hn.plugins.NPCs.calls
